@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MagicFF.App.ViewModels"
+             x:Class="MagicFF.App.Views.OptionEditorView"
+             x:DataType="vm:OptionEditorViewModel">
+    <StackPanel>
+        <TextBlock Text="{Binding Message}" Opacity="0.6" FontStyle="Italic"
+                   IsVisible="{Binding !IsAvailable}" />
+        <Expander IsVisible="{Binding IsAvailable}" HorizontalAlignment="Stretch">
+            <Expander.Header>
+                <TextBlock Text="{Binding Header}" />
+            </Expander.Header>
+            <DockPanel>
+                <TextBox DockPanel.Dock="Top" Text="{Binding FilterText}" Margin="0,0,0,6"
+                         PlaceholderText="Search an option (name or description)…" />
+                <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Fields}" Grid.IsSharedSizeScope="True">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:OptionFieldViewModel">
+                                <Grid Margin="0,3" ToolTip.Tip="{Binding Hint}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="FieldName" />
+                                        <ColumnDefinition Width="260" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedChoice}"
+                                              IsVisible="{Binding IsChoice}" HorizontalAlignment="Stretch" />
+                                    <TextBox Grid.Column="1" Text="{Binding Text}" PlaceholderText="{Binding Placeholder}"
+                                             IsVisible="{Binding IsText}" />
+                                    <StackPanel Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" Opacity="0.55" FontSize="12" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Expander>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,235 @@
+using System.Diagnostics;
+using MagicFF.Core.Jobs;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace MagicFF.Core.Tests;
+
+public sealed class CommandBuilderTests
+{
+    [Fact]
+    public void HlsToNdi_ProducesTheVerifiedCommand()
+    {
+        var job = new JobSpec
+        {
+            Input = "https://example.com/live/playlist.m3u8",
+            DestinationKind = DestinationKind.Device,
+            Target = "MagicFF HLS",
+            Format = "libndi_newtek",
+            PixelFormat = "uyvy422",
+            VideoMode = StreamMode.Auto,
+            AudioMode = StreamMode.Auto,
+        };
+
+        Assert.Null(CommandBuilder.Validate(job));
+        Assert.Equal(
+            new[]
+            {
+                "-hide_banner", "-y", "-i", "https://example.com/live/playlist.m3u8",
+                "-pix_fmt", "uyvy422", "-f", "libndi_newtek", "MagicFF HLS",
+            },
+            CommandBuilder.Build(job));
+    }
+
+    [Fact]
+    public void Encode_AddsEncoderAndStreamScopedOptions()
+    {
+        var job = new JobSpec
+        {
+            Input = "in.mov",
+            ReadAtNativeRate = true,
+            DestinationKind = DestinationKind.Network,
+            Target = "srt://10.0.0.1:9000",
+            Format = "mpegts",
+            FormatOptions = new Dictionary<string, string> { ["mpegts_service_id"] = "7" },
+            VideoMode = StreamMode.Encode,
+            VideoEncoder = "libx264",
+            VideoOptions = new Dictionary<string, string> { ["preset"] = "veryfast", ["tune"] = " " },
+            PixelFormat = "yuv420p",
+            AudioMode = StreamMode.Copy,
+        };
+
+        Assert.Equal(
+            new[]
+            {
+                "-hide_banner", "-y", "-re", "-i", "in.mov",
+                "-c:v", "libx264", "-preset:v", "veryfast", "-pix_fmt", "yuv420p",
+                "-c:a", "copy", "-f", "mpegts", "-mpegts_service_id", "7", "srt://10.0.0.1:9000",
+            },
+            CommandBuilder.Build(job));
+    }
+
+    [Fact]
+    public void CopyAndDisabled_NoPixelFormat()
+    {
+        var job = new JobSpec
+        {
+            Input = "in.ts",
+            Target = "out.mp4",
+            VideoMode = StreamMode.Copy,
+            PixelFormat = "yuv420p",
+            AudioMode = StreamMode.Disabled,
+        };
+
+        Assert.Equal(new[] { "-hide_banner", "-y", "-i", "in.ts", "-c:v", "copy", "-an", "out.mp4" }, CommandBuilder.Build(job));
+    }
+
+    [Theory]
+    [InlineData("", "out.mp4", DestinationKind.File, null, StreamMode.Auto, "source")]
+    [InlineData("in", "", DestinationKind.Network, "flv", StreamMode.Auto, "URL")]
+    [InlineData("in", "rtmp://x/y", DestinationKind.Network, null, StreamMode.Auto, "format")]
+    [InlineData("in", "out.mp4", DestinationKind.File, null, StreamMode.Encode, "video encoder")]
+    public void Validate_ExplainsWhatIsMissing(
+        string input, string target, DestinationKind kind, string? format, StreamMode video, string expected)
+    {
+        var job = new JobSpec { Input = input, Target = target, DestinationKind = kind, Format = format, VideoMode = video };
+        Assert.Contains(expected, CommandBuilder.Validate(job), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BothStreamsDisabled_IsRejected()
+    {
+        var job = new JobSpec { Input = "a", Target = "b", VideoMode = StreamMode.Disabled, AudioMode = StreamMode.Disabled };
+        Assert.NotNull(CommandBuilder.Validate(job));
+    }
+
+    [Fact]
+    public void DisplayString_QuotesForPowerShell()
+    {
+        var text = CommandBuilder.ToDisplayString(@"C:\ff mpeg\ffmpeg.exe", new[] { "-i", "it's.mp4", "out.mp4" });
+        Assert.Equal(@"& 'C:\ff mpeg\ffmpeg.exe' -i 'it''s.mp4' out.mp4", text);
+    }
+}
+
+public sealed class DestinationDefaultsTests
+{
+    private static readonly HashSet<string> Muxers = new(new[] { "flv", "mpegts", "rtp_mpegts" });
+
+    [Theory]
+    [InlineData("rtmp://server/live/key", "flv")]
+    [InlineData("RTMPS://server/live/key", "flv")]
+    [InlineData("srt://10.0.0.1:9000?mode=caller", "mpegts")]
+    [InlineData("udp://239.0.0.1:1234", "mpegts")]
+    [InlineData("rtp://239.0.0.1:5004", "rtp_mpegts")]
+    [InlineData("icecast://host/mount", null)] // mp3 muxer missing from this build
+    [InlineData("C:\\out.mp4", null)]
+    [InlineData("http://host/x", null)]
+    public void SuggestFormat_OnlyWhenTheBuildHasIt(string target, string? expected) =>
+        Assert.Equal(expected, DestinationDefaults.SuggestFormat(target, Muxers));
+
+    [Fact]
+    public void SuggestPixelFormat_ForNdi() =>
+        Assert.Equal("uyvy422", DestinationDefaults.SuggestPixelFormat("libndi_newtek"));
+}
+
+public sealed class ProgressParserTests
+{
+    [Fact]
+    public void ReportsOnEachProgressLine()
+    {
+        var parser = new ProgressParser();
+        var lines = new[]
+        {
+            "frame=250", "fps=49.87", "stream_0_0_q=-1.0", "bitrate=N/A", "total_size=N/A",
+            "out_time_us=10000000", "out_time_ms=10000000", "out_time=00:00:10.000000", "dup_frames=0",
+            "drop_frames=0", "speed=1.99x", "progress=continue",
+        };
+        JobProgress? report = null;
+        foreach (var line in lines)
+        {
+            report = parser.Feed(line) ?? report;
+        }
+
+        Assert.NotNull(report);
+        Assert.Equal(250, report.Frame);
+        Assert.Equal(49.87, report.Fps);
+        Assert.Equal(TimeSpan.FromSeconds(10), report.OutTime);
+        Assert.Equal("1.99x", report.Speed);
+        Assert.False(report.Ended);
+
+        var end = parser.Feed("out_time_us=N/A") ?? parser.Feed("progress=end");
+        Assert.NotNull(end);
+        Assert.True(end.Ended);
+        Assert.Null(end.OutTime);
+        Assert.Null(end.Frame);
+    }
+
+    [Fact]
+    public void IgnoresGarbage() => Assert.Null(new ProgressParser().Feed("no equals sign"));
+}
+
+public sealed class MediaProberTests
+{
+    [Fact]
+    public void Parse_RealFfprobeOutput()
+    {
+        var info = MediaProber.Parse(Fixture.Read("ffprobe_sample.json"));
+
+        Assert.Equal("mov,mp4,m4a,3gp,3g2,mj2", info.FormatName);
+        Assert.Equal(TimeSpan.FromSeconds(3), info.Duration);
+        Assert.True(info.HasVideo);
+        Assert.True(info.HasAudio);
+        Assert.Equal(2, info.Streams.Count);
+        Assert.StartsWith("#0 video: h264, 640x360, yuv420p, 25 fps", info.Streams[0].Summary, StringComparison.Ordinal);
+        Assert.StartsWith("#1 audio: aac, 48000 Hz, stereo", info.Streams[1].Summary, StringComparison.Ordinal);
+        Assert.EndsWith("[ita]", info.Streams[1].Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Parse_LiveStreamHasNoDuration()
+    {
+        var info = MediaProber.Parse("""{"streams":[{"index":0,"codec_type":"video","codec_name":"h264"}],"format":{"format_name":"hls","duration":"N/A"}}""");
+        Assert.Null(info.Duration);
+        Assert.Equal("#0 video: h264", info.Streams[0].Summary);
+    }
+}
+
+/// <summary>Runs real jobs when MAGICFF_FFMPEG points to ffmpeg; otherwise returns immediately.</summary>
+public sealed class LiveJobRunnerTests(ITestOutputHelper output)
+{
+    private static string? FfmpegPath => Environment.GetEnvironmentVariable("MAGICFF_FFMPEG");
+
+    [Fact]
+    public async Task ShortJob_ReportsProgressAndEnds()
+    {
+        if (FfmpegPath is not { } ffmpeg)
+        {
+            output.WriteLine("MAGICFF_FFMPEG not set: skipped.");
+            return;
+        }
+
+        var runner = new JobRunner();
+        var reports = new List<JobProgress>();
+        runner.Progress += reports.Add;
+        var exit = await runner.RunAsync(ffmpeg, new[] { "-hide_banner", "-y", "-f", "lavfi", "-i", "testsrc2=duration=2:rate=25", "-f", "null", "-" });
+
+        Assert.Equal(0, exit);
+        Assert.NotEmpty(reports);
+        Assert.True(reports[^1].Ended);
+        Assert.Equal(50, reports[^1].Frame);
+    }
+
+    [Fact]
+    public async Task Stop_EndsAnEndlessJobGracefully()
+    {
+        if (FfmpegPath is not { } ffmpeg)
+        {
+            output.WriteLine("MAGICFF_FFMPEG not set: skipped.");
+            return;
+        }
+
+        var runner = new JobRunner();
+        var firstReport = new TaskCompletionSource();
+        runner.Progress += _ => firstReport.TrySetResult();
+        var run = runner.RunAsync(ffmpeg, new[] { "-hide_banner", "-re", "-f", "lavfi", "-i", "testsrc2=rate=25", "-f", "null", "-" });
+
+        await firstReport.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        var stopwatch = Stopwatch.StartNew();
+        await runner.StopAsync();
+        var exit = await run.WaitAsync(TimeSpan.FromSeconds(10));
+
+        output.WriteLine($"exit {exit} after {stopwatch.ElapsedMilliseconds} ms");
+        Assert.Equal(0, exit); // "q" makes ffmpeg finish normally.
+        Assert.False(runner.IsRunning);
+    }
+}

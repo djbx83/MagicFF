@@ -1,0 +1,155 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MagicFF.App.ViewModels"
+             xmlns:v="using:MagicFF.App.Views"
+             x:Class="MagicFF.App.Views.JobView"
+             x:DataType="vm:JobViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="BorderBrush" Value="#40808080" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
+        <Style Selector="TextBlock.step">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="*,Auto" Margin="0,8,0,0">
+
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="0,0,14,0">
+
+                <!-- 1. source -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="step" Text="1 · What do you want to take?" />
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <TextBox Text="{Binding Input}"
+                                     PlaceholderText="File, or URL: https://…/playlist.m3u8, srt://…, rtmp://…, udp://…" />
+                            <Button Grid.Column="1" Content="File…" Margin="8,0,0,0" Click="OnBrowseInputClick" />
+                            <Button Grid.Column="2" Content="Analyse" Margin="8,0,0,0" Command="{Binding ProbeCommand}" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                            <ProgressBar IsIndeterminate="True" Width="60" IsVisible="{Binding IsProbing}" VerticalAlignment="Center" />
+                            <SelectableTextBlock Text="{Binding SourceInfo}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding SourceStreams}" Margin="16,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="x:String">
+                                    <SelectableTextBlock Text="{Binding}" Opacity="0.8" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <CheckBox IsChecked="{Binding ReadAtNativeRate}" Margin="0,6,0,0"
+                                  Content="Play at real-time speed (-re) — needed when sending a file to a live output" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. destination -->
+                <Border Classes="card">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="step" Text="2 · Where do you want to send it?" />
+                        <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" Grid.IsSharedSizeScope="True">
+                            <TextBlock Classes="label" Text="Send to" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding DestinationKinds}" SelectedItem="{Binding SelectedDestinationKind}"
+                                      HorizontalAlignment="Stretch" />
+
+                            <TextBlock Grid.Row="1" Classes="label" Text="Format" Margin="0,8,12,0" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}"
+                                      HorizontalAlignment="Stretch" Margin="0,8,0,0" MaxDropDownHeight="500" />
+
+                            <TextBlock Grid.Row="2" Classes="label" Text="{Binding TargetLabel}" Margin="0,8,12,0" />
+                            <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                                <TextBox Text="{Binding Target}" PlaceholderText="{Binding TargetPlaceholder}" />
+                                <Button Grid.Column="1" Content="Save as…" Margin="8,0,0,0"
+                                        IsVisible="{Binding IsFileDestination}" Click="OnBrowseTargetClick" />
+                            </Grid>
+                        </Grid>
+                        <v:OptionEditorView DataContext="{Binding FormatOptions}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. video -->
+                <Border Classes="card">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="step" Text="3 · Video" />
+                        <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto">
+                            <TextBlock Classes="label" Text="Video" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding StreamModes}" SelectedItem="{Binding SelectedVideoMode}"
+                                      HorizontalAlignment="Stretch" />
+
+                            <TextBlock Grid.Row="1" Classes="label" Text="Encoder" Margin="0,8,12,0" IsVisible="{Binding IsVideoEncode}" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding VideoEncoders}" SelectedItem="{Binding SelectedVideoEncoder}"
+                                      HorizontalAlignment="Stretch" Margin="0,8,0,0" MaxDropDownHeight="500"
+                                      IsVisible="{Binding IsVideoEncode}" PlaceholderText="Choose an encoder (e.g. libx264)" />
+
+                            <TextBlock Grid.Row="2" Classes="label" Text="Pixel format" Margin="0,8,12,0" IsVisible="{Binding CanPickPixelFormat}" />
+                            <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding PixelFormats}" SelectedItem="{Binding SelectedPixelFormat}"
+                                      HorizontalAlignment="Stretch" Margin="0,8,0,0" MaxDropDownHeight="500"
+                                      IsVisible="{Binding CanPickPixelFormat}" />
+                        </Grid>
+                        <Panel IsVisible="{Binding IsVideoEncode}"><v:OptionEditorView DataContext="{Binding VideoOptions}" /></Panel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. audio -->
+                <Border Classes="card">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="step" Text="4 · Audio" />
+                        <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto">
+                            <TextBlock Classes="label" Text="Audio" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding StreamModes}" SelectedItem="{Binding SelectedAudioMode}"
+                                      HorizontalAlignment="Stretch" />
+
+                            <TextBlock Grid.Row="1" Classes="label" Text="Encoder" Margin="0,8,12,0" IsVisible="{Binding IsAudioEncode}" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding AudioEncoders}" SelectedItem="{Binding SelectedAudioEncoder}"
+                                      HorizontalAlignment="Stretch" Margin="0,8,0,0" MaxDropDownHeight="500"
+                                      IsVisible="{Binding IsAudioEncode}" PlaceholderText="Choose an encoder (e.g. aac)" />
+                        </Grid>
+                        <Panel IsVisible="{Binding IsAudioEncode}"><v:OptionEditorView DataContext="{Binding AudioOptions}" /></Panel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- run -->
+        <Border Grid.Row="1" Classes="card" Margin="0,4,0,0">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <SelectableTextBlock Text="{Binding CommandPreview}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                         FontFamily="Consolas, Menlo, monospace" FontSize="12" Opacity="0.85" />
+                    <Button Grid.Column="1" Content="▶  Start" Margin="12,0,0,0" Classes="accent" MinWidth="110"
+                            Command="{Binding StartCommand}" />
+                    <Button Grid.Column="2" Content="■  Stop" Margin="8,0,0,0" MinWidth="90"
+                            Command="{Binding StopCommand}" />
+                </Grid>
+                <TextBlock Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Foreground="#D08000" TextWrapping="Wrap" />
+                <ProgressBar Value="{Binding ProgressPercent}" Maximum="100" IsVisible="{Binding HasKnownDuration}" />
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                    <TextBlock Text="{Binding RunStatus}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding ProgressText}" Opacity="0.8" />
+                </StackPanel>
+                <Expander Header="ffmpeg log" HorizontalAlignment="Stretch">
+                    <ListBox x:Name="LogList" ItemsSource="{Binding Log}" Height="200"
+                             FontFamily="Consolas, Menlo, monospace" FontSize="12">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="x:String">
+                                <SelectableTextBlock Text="{Binding}" Padding="0" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Expander>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

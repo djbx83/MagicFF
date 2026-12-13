@@ -30,7 +30,11 @@ public partial class MainViewModel : ViewModelBase
         _locator = new FfmpegLocator(runner);
         _schemaService = new SchemaService(runner, cache);
         _settingsStore = settingsStore;
+        Job = new JobViewModel(runner);
     }
+
+    /// <summary>The task-oriented screen (source → destination → start).</summary>
+    public JobViewModel Job { get; }
 
     public ObservableCollection<ComponentGroupViewModel> Groups { get; } = [];
 
@@ -120,6 +124,7 @@ public partial class MainViewModel : ViewModelBase
 
             _schema = schema;
             ShowSchema(schema);
+            Job.SetSchema(schema);
             _settingsStore.Save(new AppSettings { FfmpegPath = located.Path });
             Status = $"{schema.Catalog.Components.Count} components " +
                      (schema.FromCache ? "loaded from cache" : "probed") +

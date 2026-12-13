@@ -1,0 +1,155 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MagicFF.App.ViewModels"
+             x:Class="MagicFF.App.Views.ExplorerView"
+             x:DataType="vm:MainViewModel">
+    <DockPanel>
+        <!-- version and buildconf -->
+        <Expander DockPanel.Dock="Top" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+            <Expander.Header>
+                <SelectableTextBlock Text="{Binding VersionText}" FontWeight="SemiBold" />
+            </Expander.Header>
+            <TextBox Text="{Binding BuildconfText}" IsReadOnly="True" AcceptsReturn="True"
+                     TextWrapping="NoWrap" MaxHeight="260" FontFamily="Consolas, Menlo, monospace" />
+        </Expander>
+
+        <Grid ColumnDefinitions="380,6,*">
+
+            <!-- component tree -->
+            <DockPanel>
+                <TextBox DockPanel.Dock="Top" Text="{Binding FilterText}" PlaceholderText="Filter by name or descriptionâ€¦" Margin="0,0,0,6" />
+                <TreeView ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedNode}">
+                    <TreeView.DataTemplates>
+                        <TreeDataTemplate DataType="vm:ComponentGroupViewModel" ItemsSource="{Binding Items}">
+                            <TextBlock Text="{Binding Header}" FontWeight="SemiBold" />
+                        </TreeDataTemplate>
+                        <DataTemplate DataType="vm:ComponentNodeViewModel">
+                            <StackPanel Orientation="Horizontal" Spacing="8" ToolTip.Tip="{Binding Description}">
+                                <TextBlock Text="{Binding Name}" />
+                                <TextBlock Text="{Binding Description}" Opacity="0.55" TextTrimming="CharacterEllipsis" MaxWidth="230" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </TreeView.DataTemplates>
+                </TreeView>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+
+            <!-- detail -->
+            <ContentControl Grid.Column="2" Content="{Binding Detail}" Margin="8,0,0,0">
+                <ContentControl.ContentTemplate>
+                    <DataTemplate DataType="vm:ComponentDetailViewModel">
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="10" Margin="0,0,12,0">
+
+                                <StackPanel>
+                                    <SelectableTextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Subtitle}" Opacity="0.6" />
+                                    <SelectableTextBlock Text="{Binding Description}" TextWrapping="Wrap" IsVisible="{Binding HasDescription}" Margin="0,4,0,0" />
+                                </StackPanel>
+
+                                <TextBlock Text="{Binding Message}" IsVisible="{Binding HasMessage}" FontStyle="Italic" />
+
+                                <!-- capabilities -->
+                                <Border IsVisible="{Binding HasCapabilities}" BorderBrush="#40808080" BorderThickness="1" CornerRadius="4" Padding="8">
+                                    <ItemsControl ItemsSource="{Binding Capabilities}" Grid.IsSharedSizeScope="True">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="vm:CapabilityRow">
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="CapKey" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Key}" FontWeight="SemiBold" Margin="0,0,16,0" />
+                                                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+
+                                <!-- options, one block per AVOptions section -->
+                                <ItemsControl ItemsSource="{Binding Sections}" IsVisible="{Binding HasSections}" Grid.IsSharedSizeScope="True">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="vm:OptionSection">
+                                            <StackPanel Margin="0,0,0,12">
+                                                <TextBlock Text="{Binding Header}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                                <Grid Margin="0,0,0,2" Opacity="0.6">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="OptName" />
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="OptType" />
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="OptFlags" />
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="OptRange" />
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="OptDefault" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" Text="Name" Margin="0,0,14,0" />
+                                                    <TextBlock Grid.Column="1" Text="Type" Margin="0,0,14,0" />
+                                                    <TextBlock Grid.Column="2" Text="Flags" Margin="0,0,14,0" />
+                                                    <TextBlock Grid.Column="3" Text="Range" Margin="0,0,14,0" />
+                                                    <TextBlock Grid.Column="4" Text="Default" Margin="0,0,14,0" />
+                                                    <TextBlock Grid.Column="5" Text="Description" />
+                                                </Grid>
+                                                <ItemsControl ItemsSource="{Binding Rows}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate DataType="vm:OptionRow">
+                                                            <StackPanel Margin="0,3">
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="OptName" />
+                                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="OptType" />
+                                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="OptFlags" />
+                                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="OptRange" />
+                                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="OptDefault" />
+                                                                        <ColumnDefinition Width="*" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <SelectableTextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,14,0" />
+                                                                    <TextBlock Grid.Column="1" Text="{Binding Type}" Margin="0,0,14,0" Opacity="0.8" />
+                                                                    <TextBlock Grid.Column="2" Text="{Binding Flags}" Margin="0,0,14,0" FontFamily="Consolas, Menlo, monospace" />
+                                                                    <TextBlock Grid.Column="3" Text="{Binding Range}" Margin="0,0,14,0" MaxWidth="240" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Range}" />
+                                                                    <TextBlock Grid.Column="4" Text="{Binding Default}" Margin="0,0,14,0" MaxWidth="200" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Default}" />
+                                                                    <SelectableTextBlock Grid.Column="5" Text="{Binding Description}" TextWrapping="Wrap" />
+                                                                </Grid>
+                                                                <ItemsControl ItemsSource="{Binding Constants}" IsVisible="{Binding HasConstants}" Margin="28,2,0,2">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate DataType="vm:ConstantRow">
+                                                                            <Grid Opacity="0.85">
+                                                                                <Grid.ColumnDefinitions>
+                                                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="ConstName" />
+                                                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="ConstValue" />
+                                                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="ConstFlags" />
+                                                                                    <ColumnDefinition Width="*" />
+                                                                                </Grid.ColumnDefinitions>
+                                                                                <SelectableTextBlock Grid.Column="0" Text="{Binding Name}" Margin="0,0,14,0" />
+                                                                                <TextBlock Grid.Column="1" Text="{Binding Value}" Margin="0,0,14,0" />
+                                                                                <TextBlock Grid.Column="2" Text="{Binding Flags}" Margin="0,0,14,0" FontFamily="Consolas, Menlo, monospace" />
+                                                                                <TextBlock Grid.Column="3" Text="{Binding Description}" TextWrapping="Wrap" />
+                                                                            </Grid>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <ItemsControl ItemsSource="{Binding Notes}" IsVisible="{Binding HasNotes}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="x:String">
+                                            <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" Opacity="0.7" FontStyle="Italic" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>
+        </Grid>
+    </DockPanel>
+</UserControl>
