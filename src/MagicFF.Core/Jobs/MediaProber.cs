@@ -13,6 +13,23 @@ public sealed record MediaStream
     public string Codec { get; init; } = string.Empty;
 
     public string Summary { get; init; } = string.Empty;
+
+    public int Width { get; init; }
+
+    public int Height { get; init; }
+
+    public int Channels { get; init; }
+
+    /// <summary>ISO 639 language tag, empty when absent or "und".</summary>
+    public string Language { get; init; } = string.Empty;
+
+    public string Title { get; init; } = string.Empty;
+
+    /// <summary>The "default" disposition (the track a player picks first).</summary>
+    public bool IsDefault { get; init; }
+
+    /// <summary>HLS variant bitrate in bit/s (one value per quality level), 0 when absent.</summary>
+    public long VariantBitrate { get; init; }
 }
 
 public sealed record MediaInfo
@@ -29,6 +46,25 @@ public sealed record MediaInfo
     public bool HasVideo => Streams.Any(s => s.Type == "video");
 
     public bool HasAudio => Streams.Any(s => s.Type == "audio");
+
+    /// <summary>
+    /// The streams pre-selected for a job, close to what ffmpeg picks by itself: the best video
+    /// (largest picture, then highest variant bitrate) and the default (else first) audio track.
+    /// </summary>
+    public IReadOnlyList<MediaStream> SuggestedStreams()
+    {
+        var video = Streams.Where(s => s.Type == "video")
+            .OrderByDescending(s => (long)s.Width * s.Height)
+            .ThenByDescending(s => s.VariantBitrate)
+            .ThenBy(s => s.Index)
+            .FirstOrDefault();
+        var audio = Streams.Where(s => s.Type == "audio")
+            .OrderByDescending(s => s.IsDefault)
+            .ThenByDescending(s => s.VariantBitrate)
+            .ThenBy(s => s.Index)
+            .FirstOrDefault();
+        return new[] { video, audio }.OfType<MediaStream>().ToArray();
+    }
 }
 
 /// <summary>Runs ffprobe (JSON output) on a source.</summary>
@@ -121,10 +157,27 @@ public sealed class MediaProber
             parts.Add($"{bitRate / 1000} kb/s");
         }
 
-        if (s.TryGetProperty("tags", out var tags) && Str(tags, "language") is { Length: > 0 } language)
+        string language = string.Empty, title = string.Empty;
+        long variantBitrate = 0;
+        if (s.TryGetProperty("tags", out var tags))
+        {
+            language = Str(tags, "language") is { Length: > 0 } lang && lang != "und" ? lang : string.Empty;
+            title = Str(tags, "title");
+            _ = long.TryParse(Str(tags, "variant_bitrate"), NumberStyles.Integer, CultureInfo.InvariantCulture, out variantBitrate);
+        }
+
+        if (variantBitrate > 0)
+        {
+            parts.Add($"variant {variantBitrate / 1000} kb/s");
+        }
+
+        if (language.Length > 0)
         {
             parts.Add($"[{language}]");
         }
+
+        var isDefault = s.TryGetProperty("disposition", out var disposition)
+                        && Str(disposition, "default") == "1";
 
         var index = s.TryGetProperty("index", out var i) && i.TryGetInt32(out var n) ? n : 0;
         return new MediaStream
@@ -133,6 +186,13 @@ public sealed class MediaProber
             Type = type,
             Codec = codec,
             Summary = $"#{index} {type}: " + string.Join(", ", parts.Where(p => p.Length > 0)),
+            Width = int.TryParse(Str(s, "width"), out var w) ? w : 0,
+            Height = int.TryParse(Str(s, "height"), out var h) ? h : 0,
+            Channels = int.TryParse(Str(s, "channels"), out var ch) ? ch : 0,
+            Language = language,
+            Title = title,
+            IsDefault = isDefault,
+            VariantBitrate = variantBitrate,
         };
     }
 

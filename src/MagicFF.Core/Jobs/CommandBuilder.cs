@@ -39,6 +39,11 @@ public static class CommandBuilder
             return "Choose an audio encoder.";
         }
 
+        if (job.Streams is { Count: 0 })
+        {
+            return "Select at least one stream of the source.";
+        }
+
         if (job.Width is <= 0 || job.Height is <= 0)
         {
             return "Width and height must be positive numbers.";
@@ -69,6 +74,12 @@ public static class CommandBuilder
         args.Add("-i");
         args.Add(job.Input.Trim());
 
+        foreach (var index in job.Streams ?? [])
+        {
+            args.Add("-map");
+            args.Add($"0:{index.ToString(CultureInfo.InvariantCulture)}");
+        }
+
         AddStream(args, 'v', job.VideoMode, job.VideoEncoder, job.VideoOptions);
         if (job.VideoMode is StreamMode.Auto or StreamMode.Encode)
         {
@@ -89,6 +100,12 @@ public static class CommandBuilder
             AddValue(args, "-ar", job.SampleRate?.ToString(CultureInfo.InvariantCulture));
             AddValue(args, "-ac", job.Channels?.ToString(CultureInfo.InvariantCulture));
             AddValue(args, "-b:a", job.AudioBitrate);
+        }
+
+        if (job.CopySubtitles)
+        {
+            args.Add("-c:s");
+            args.Add("copy");
         }
 
         if (!string.IsNullOrEmpty(job.Format))

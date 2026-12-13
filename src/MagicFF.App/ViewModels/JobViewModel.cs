@@ -99,7 +99,10 @@ public sealed partial class JobViewModel : ViewModelBase
     public partial string SourceInfo { get; set; } = "Paste a URL (HLS, SRT, RTMP…) or choose a file.";
 
     [ObservableProperty]
-    public partial IReadOnlyList<string> SourceStreams { get; set; } = [];
+    [NotifyPropertyChangedFor(nameof(HasStreams))]
+    public partial IReadOnlyList<StreamChoiceViewModel> SourceStreams { get; set; } = [];
+
+    public bool HasStreams => SourceStreams.Count > 0;
 
     [ObservableProperty]
     public partial bool IsProbing { get; set; }
@@ -546,10 +549,29 @@ public sealed partial class JobViewModel : ViewModelBase
         }
 
         var videoMode = Enum.Parse<StreamMode>(SelectedVideoMode.Value);
-        var size = OutputSize();
         var audioMode = Enum.Parse<StreamMode>(SelectedAudioMode.Value);
+        var size = OutputSize();
+        IReadOnlyList<int>? streams = null;
+        var copySubtitles = false;
+        if (SourceStreams.Count > 0)
+        {
+            var chosen = SourceStreams.Where(s => s.IsSelected).Select(s => s.Stream).ToArray();
+            streams = chosen.Select(s => s.Index).ToArray();
+            copySubtitles = chosen.Any(s => s.Type == "subtitle");
+            if (chosen.Length > 0 && !chosen.Any(s => s.Type == "video"))
+            {
+                videoMode = StreamMode.Disabled; // nothing to encode: keep -vf and friends out
+            }
+
+            if (chosen.Length > 0 && !chosen.Any(s => s.Type == "audio"))
+            {
+                audioMode = StreamMode.Disabled;
+            }
+        }
         return new JobSpec
         {
+            Streams = streams,
+            CopySubtitles = copySubtitles,
             Input = Input.Trim().Trim('"'),
             ReadAtNativeRate = ReadAtNativeRate,
             DestinationKind = Kind,
@@ -718,7 +740,11 @@ public sealed partial class JobViewModel : ViewModelBase
             _media = media;
             SourceInfo = $"{media.FormatLongName} ({media.FormatName}) · " +
                          (media.Duration is { } d ? $"duration {d:hh\\:mm\\:ss}" : "live / unknown duration");
-            SourceStreams = media.Streams.Select(s => s.Summary).ToArray();
+            var suggested = media.SuggestedStreams().Select(s => s.Index).ToHashSet();
+            SourceStreams = media.Streams
+                .Select(s => new StreamChoiceViewModel(s, suggested.Contains(s.Index), Rebuild))
+                .ToArray();
+            Rebuild();
             UpdateNativeRateSuggestion();
         }
         catch (OperationCanceledException)
@@ -730,6 +756,8 @@ public sealed partial class JobViewModel : ViewModelBase
             if (!cts.IsCancellationRequested)
             {
                 _media = null;
+                SourceStreams = [];
+                Rebuild();
                 SourceInfo = "Cannot read the source: " + FirstLine(ex.Message);
             }
         }

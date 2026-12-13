@@ -124,6 +124,22 @@ public sealed class CommandBuilderTests
     }
 
     [Fact]
+    public void SelectedStreams_BecomeMaps_SubtitlesCopied()
+    {
+        var job = new JobSpec
+        {
+            Input = "in.mkv", Target = "out.mkv", Streams = new[] { 1, 3, 4 }, CopySubtitles = true,
+        };
+        Assert.Equal(
+            new[] { "-hide_banner", "-y", "-i", "in.mkv", "-map", "0:1", "-map", "0:3", "-map", "0:4", "-c:s", "copy", "out.mkv" },
+            CommandBuilder.Build(job));
+    }
+
+    [Fact]
+    public void NoStreamSelected_IsRejected() =>
+        Assert.NotNull(CommandBuilder.Validate(new JobSpec { Input = "a", Target = "b", Streams = Array.Empty<int>() }));
+
+    [Fact]
     public void OddSizeWithFit_IsRejected() =>
         Assert.NotNull(CommandBuilder.Validate(new JobSpec { Input = "a", Target = "b", Width = 1281, Height = 720 }));
 
@@ -229,6 +245,24 @@ public sealed class MediaProberTests
     }
 
     [Fact]
+    public void Parse_MultiTrackMkv_FieldsAndSuggestion()
+    {
+        var info = MediaProber.Parse(Fixture.Read("ffprobe_multi.json"));
+
+        Assert.Equal(new[] { "video", "video", "audio", "audio", "subtitle" }, info.Streams.Select(s => s.Type));
+        Assert.Equal(1280, info.Streams[1].Width);
+        Assert.Equal(2, info.Streams[3].Channels);
+        Assert.Equal("eng", info.Streams[3].Language);
+        Assert.Equal("English commentary", info.Streams[3].Title);
+        Assert.True(info.Streams[3].IsDefault);
+        Assert.False(info.Streams[2].IsDefault);
+        Assert.Equal("ita", info.Streams[4].Language);
+
+        // Largest picture, and the audio flagged as default.
+        Assert.Equal(new[] { 1, 3 }, info.SuggestedStreams().Select(s => s.Index));
+    }
+
+    [Fact]
     public void Parse_LiveStreamHasNoDuration()
     {
         var info = MediaProber.Parse("""{"streams":[{"index":0,"codec_type":"video","codec_name":"h264"}],"format":{"format_name":"hls","duration":"N/A"}}""");
@@ -307,6 +341,62 @@ public sealed class LiveJobRunnerTests(ITestOutputHelper output)
             output.WriteLine(string.Join(Environment.NewLine, info.Streams.Select(s => s.Summary)));
             Assert.Contains("1280x720, yuv420p, 50 fps", info.Streams.Single(s => s.Type == "video").Summary, StringComparison.Ordinal);
             Assert.Contains("48000 Hz, stereo", info.Streams.Single(s => s.Type == "audio").Summary, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task StreamSelection_KeepsExactlyTheChosenTracks()
+    {
+        if (FfmpegPath is not { } ffmpeg)
+        {
+            output.WriteLine("MAGICFF_FFMPEG not set: skipped.");
+            return;
+        }
+
+        var dir = Path.Combine(Path.GetTempPath(), "MagicFF.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var srt = Path.Combine(dir, "sub.srt");
+            await File.WriteAllTextAsync(srt, "1\n00:00:00,000 --> 00:00:01,000\nCiao\n");
+            var source = Path.Combine(dir, "multi.mkv");
+            Assert.Equal(0, await new JobRunner().RunAsync(ffmpeg, new[]
+            {
+                "-hide_banner", "-y",
+                "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25:duration=1",
+                "-f", "lavfi", "-i", "testsrc=size=640x360:rate=25:duration=1",
+                "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+                "-f", "lavfi", "-i", "sine=frequency=880:duration=1",
+                "-i", srt,
+                "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-map", "4",
+                "-c:v", "ffv1", "-c:a", "flac", "-c:s", "srt", "-metadata:s:a:1", "language=eng", source,
+            }));
+
+            var ffprobe = Path.Combine(Path.GetDirectoryName(ffmpeg)!, Introspection.FfmpegLocator.ExecutableName("ffprobe"));
+            var prober = new MediaProber(new Introspection.ProcessRunner());
+            var input = await prober.ProbeAsync(ffprobe, source);
+            Assert.Equal(5, input.Streams.Count);
+
+            var target = Path.Combine(dir, "out.mkv");
+            var job = new JobSpec
+            {
+                Input = source, Target = target, Streams = new[] { 1, 3, 4 }, CopySubtitles = true,
+                VideoMode = StreamMode.Encode, VideoEncoder = "ffv1", AudioMode = StreamMode.Copy,
+            };
+            var log = new List<string>();
+            var runner = new JobRunner();
+            runner.LogLine += log.Add;
+            Assert.True(await runner.RunAsync(ffmpeg, CommandBuilder.Build(job)) == 0, string.Join(Environment.NewLine, log));
+
+            var result = await prober.ProbeAsync(ffprobe, target);
+            output.WriteLine(string.Join(Environment.NewLine, result.Streams.Select(s => s.Summary)));
+            Assert.Equal(new[] { "video", "audio", "subtitle" }, result.Streams.Select(s => s.Type));
+            Assert.Equal(640, result.Streams[0].Width);
+            Assert.Equal("eng", result.Streams[1].Language);
         }
         finally
         {

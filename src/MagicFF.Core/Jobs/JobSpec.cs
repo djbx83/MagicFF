@@ -41,6 +41,14 @@ public sealed record JobSpec
 {
     public string Input { get; init; } = string.Empty;
 
+    /// <summary>
+    /// Input stream indexes to use (-map 0:N), in order. Null lets ffmpeg choose (one video, one audio).
+    /// </summary>
+    public IReadOnlyList<int>? Streams { get; init; }
+
+    /// <summary>-c:s copy: pass selected subtitle tracks through unchanged (text↔image conversion is not possible).</summary>
+    public bool CopySubtitles { get; init; }
+
     /// <summary>-re: read the input at its native frame rate (needed when sending a file live).</summary>
     public bool ReadAtNativeRate { get; init; }
 
