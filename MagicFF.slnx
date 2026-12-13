@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MagicFF.App/MagicFF.App.csproj" />
+    <Project Path="src/MagicFF.Core/MagicFF.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MagicFF.Core.Tests/MagicFF.Core.Tests.csproj" />
+  </Folder>
+</Solution>

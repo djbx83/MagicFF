@@ -6,7 +6,7 @@
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Ffmpeg,
-    [string]$OutDir = (Join-Path $PSScriptRoot "..\tests\FfGui.Core.Tests\Fixtures")
+    [string]$OutDir = (Join-Path $PSScriptRoot "..\tests\MagicFF.Core.Tests\Fixtures")
 )
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $OutDir | Out-Null

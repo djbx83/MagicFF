@@ -1,4 +1,4 @@
-# FfGui
+# MagicFF
 
 Cross-platform desktop front-end for ffmpeg (C# / .NET 10 / Avalonia 12).
 The UI has no hand-written option lists: it reads the schema (components and options)
@@ -15,24 +15,24 @@ from whichever ffmpeg binary the user picks, by running it and parsing its outpu
 
 | Path | Content |
 |---|---|
-| `src/FfGui.Core` | UI-free library: `Model/` and `Introspection/` (locator, process runner, prober, parsers, cache) |
-| `src/FfGui.App` | Avalonia MVVM app (CommunityToolkit.Mvvm) |
-| `tests/FfGui.Core.Tests` | xUnit tests on real ffmpeg output in `Fixtures/` |
+| `src/MagicFF.Core` | UI-free library: `Model/` and `Introspection/` (locator, process runner, prober, parsers, cache) |
+| `src/MagicFF.App` | Avalonia MVVM app (CommunityToolkit.Mvvm) |
+| `tests/MagicFF.Core.Tests` | xUnit tests on real ffmpeg output in `Fixtures/` |
 | `tools/capture-fixtures.ps1` | regenerates the fixtures from an ffmpeg binary |
 
-Cache: `LocalApplicationData/FfGui/cache/v1/<key>/` where key = SHA-256(binary) + version line.
-Settings: `LocalApplicationData/FfGui/settings.json`.
+Cache: `LocalApplicationData/MagicFF/cache/v1/<key>/` where key = SHA-256(binary) + version line.
+Settings: `LocalApplicationData/MagicFF/settings.json`.
 
 ## Commands (PowerShell)
 
 ```powershell
-dotnet build FfGui.slnx
-dotnet test FfGui.slnx
-dotnet run --project src/FfGui.App
+dotnet build MagicFF.slnx
+dotnet test MagicFF.slnx
+dotnet run --project src/MagicFF.App
 
 # Regenerate fixtures from a given ffmpeg
 ./tools/capture-fixtures.ps1 -Ffmpeg "C:\path\to\ffmpeg.exe"
 
 # Also parse every component help of a real build (about 30 s)
-$env:FFGUI_FFMPEG = "C:\path\to\ffmpeg.exe"; dotnet test FfGui.slnx; Remove-Item Env:FFGUI_FFMPEG
+$env:MAGICFF_FFMPEG = "C:\path\to\ffmpeg.exe"; dotnet test MagicFF.slnx; Remove-Item Env:MAGICFF_FFMPEG
 ```
