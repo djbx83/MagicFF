@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace MagicFF.Core.Jobs;
@@ -38,6 +39,16 @@ public static class CommandBuilder
             return "Choose an audio encoder.";
         }
 
+        if (job.Width is <= 0 || job.Height is <= 0)
+        {
+            return "Width and height must be positive numbers.";
+        }
+
+        if (job.Width is { } w && job.Height is { } h && job.Fit != FitMode.Stretch && (w % 2 != 0 || h % 2 != 0))
+        {
+            return "Use even width and height: most encoders reject odd sizes.";
+        }
+
         if (job.VideoMode == StreamMode.Disabled && job.AudioMode == StreamMode.Disabled)
         {
             return "Video and audio are both disabled: nothing to output.";
@@ -59,13 +70,26 @@ public static class CommandBuilder
         args.Add(job.Input.Trim());
 
         AddStream(args, 'v', job.VideoMode, job.VideoEncoder, job.VideoOptions);
-        if (job.VideoMode != StreamMode.Disabled && job.VideoMode != StreamMode.Copy && !string.IsNullOrEmpty(job.PixelFormat))
+        if (job.VideoMode is StreamMode.Auto or StreamMode.Encode)
         {
-            args.Add("-pix_fmt");
-            args.Add(job.PixelFormat);
+            var filters = VideoFilters(job);
+            if (filters.Length > 0)
+            {
+                args.Add("-vf");
+                args.Add(filters);
+            }
+
+            AddValue(args, "-b:v", job.VideoBitrate);
+            AddValue(args, "-pix_fmt", job.PixelFormat);
         }
 
         AddStream(args, 'a', job.AudioMode, job.AudioEncoder, job.AudioOptions);
+        if (job.AudioMode is StreamMode.Auto or StreamMode.Encode)
+        {
+            AddValue(args, "-ar", job.SampleRate?.ToString(CultureInfo.InvariantCulture));
+            AddValue(args, "-ac", job.Channels?.ToString(CultureInfo.InvariantCulture));
+            AddValue(args, "-b:a", job.AudioBitrate);
+        }
 
         if (!string.IsNullOrEmpty(job.Format))
         {
@@ -89,6 +113,60 @@ public static class CommandBuilder
         }
 
         return builder.ToString();
+    }
+
+    /// <summary>The -vf chain: deinterlace, resize (fit/fill/stretch), frame rate.</summary>
+    public static string VideoFilters(JobSpec job)
+    {
+        var chain = new List<string>();
+        if (!string.IsNullOrEmpty(job.DeinterlaceFilter))
+        {
+            chain.Add(job.DeinterlaceFilter);
+        }
+
+        if (job.Width is { } w && job.Height is { } h)
+        {
+            switch (job.Fit)
+            {
+                case FitMode.Fit:
+                    chain.Add($"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2");
+                    chain.Add($"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:black");
+                    break;
+                case FitMode.Fill:
+                    chain.Add($"scale={w}:{h}:force_original_aspect_ratio=increase");
+                    chain.Add($"crop={w}:{h}");
+                    break;
+                default:
+                    chain.Add($"scale={w}:{h}");
+                    break;
+            }
+
+            chain.Add("setsar=1");
+        }
+        else if (job.Width is { } onlyW)
+        {
+            chain.Add($"scale={onlyW}:-2");
+        }
+        else if (job.Height is { } onlyH)
+        {
+            chain.Add($"scale=-2:{onlyH}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(job.FrameRate))
+        {
+            chain.Add($"fps={job.FrameRate.Trim()}");
+        }
+
+        return string.Join(',', chain);
+    }
+
+    private static void AddValue(List<string> args, string name, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            args.Add(name);
+            args.Add(value.Trim());
+        }
     }
 
     private static void AddStream(

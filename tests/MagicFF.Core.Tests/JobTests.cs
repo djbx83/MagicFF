@@ -74,6 +74,59 @@ public sealed class CommandBuilderTests
         Assert.Equal(new[] { "-hide_banner", "-y", "-i", "in.ts", "-c:v", "copy", "-an", "out.mp4" }, CommandBuilder.Build(job));
     }
 
+    [Fact]
+    public void OutputSettings_BecomeFiltersAndOptions()
+    {
+        var job = new JobSpec
+        {
+            Input = "in.ts",
+            DestinationKind = DestinationKind.Device,
+            Target = "NDI",
+            Format = "libndi_newtek",
+            PixelFormat = "uyvy422",
+            Width = 1280,
+            Height = 720,
+            Fit = FitMode.Fit,
+            FrameRate = "50",
+            DeinterlaceFilter = "bwdif",
+            SampleRate = 48000,
+            Channels = 2,
+        };
+
+        Assert.Equal(
+            new[]
+            {
+                "-hide_banner", "-y", "-i", "in.ts",
+                "-vf", "bwdif,scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1280:720:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=50",
+                "-pix_fmt", "uyvy422", "-ar", "48000", "-ac", "2", "-f", "libndi_newtek", "NDI",
+            },
+            CommandBuilder.Build(job));
+    }
+
+    [Theory]
+    [InlineData(1920, 1080, FitMode.Fill, "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1")]
+    [InlineData(1920, 1080, FitMode.Stretch, "scale=1920:1080,setsar=1")]
+    [InlineData(1280, null, FitMode.Fit, "scale=1280:-2")]
+    [InlineData(null, 720, FitMode.Fit, "scale=-2:720")]
+    [InlineData(null, null, FitMode.Fit, "")]
+    public void VideoFilters_Resize(int? width, int? height, FitMode fit, string expected) =>
+        Assert.Equal(expected, CommandBuilder.VideoFilters(new JobSpec { Width = width, Height = height, Fit = fit }));
+
+    [Fact]
+    public void Copy_IgnoresPictureSettings()
+    {
+        var job = new JobSpec
+        {
+            Input = "a", Target = "b.mp4", VideoMode = StreamMode.Copy, AudioMode = StreamMode.Copy,
+            Width = 1280, Height = 720, FrameRate = "25", VideoBitrate = "6M", SampleRate = 48000, AudioBitrate = "192k",
+        };
+        Assert.Equal(new[] { "-hide_banner", "-y", "-i", "a", "-c:v", "copy", "-c:a", "copy", "b.mp4" }, CommandBuilder.Build(job));
+    }
+
+    [Fact]
+    public void OddSizeWithFit_IsRejected() =>
+        Assert.NotNull(CommandBuilder.Validate(new JobSpec { Input = "a", Target = "b", Width = 1281, Height = 720 }));
+
     [Theory]
     [InlineData("", "out.mp4", DestinationKind.File, null, StreamMode.Auto, "source")]
     [InlineData("in", "", DestinationKind.Network, "flv", StreamMode.Auto, "URL")]
@@ -207,6 +260,58 @@ public sealed class LiveJobRunnerTests(ITestOutputHelper output)
         Assert.NotEmpty(reports);
         Assert.True(reports[^1].Ended);
         Assert.Equal(50, reports[^1].Frame);
+    }
+
+    [Theory]
+    [InlineData(FitMode.Fit)]
+    [InlineData(FitMode.Fill)]
+    [InlineData(FitMode.Stretch)]
+    public async Task OutputSettings_ProduceTheRequestedStream(FitMode fit)
+    {
+        if (FfmpegPath is not { } ffmpeg)
+        {
+            output.WriteLine("MAGICFF_FFMPEG not set: skipped.");
+            return;
+        }
+
+        var dir = Path.Combine(Path.GetTempPath(), "MagicFF.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // 4:3 interlaced-like source, 2 s, mono 44.1 kHz.
+            var source = Path.Combine(dir, "src.mkv");
+            var runner = new JobRunner();
+            Assert.Equal(0, await runner.RunAsync(ffmpeg, new[]
+            {
+                "-hide_banner", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x480:rate=25:duration=2",
+                "-f", "lavfi", "-i", "sine=sample_rate=44100:duration=2", "-c:v", "ffv1", "-c:a", "flac", "-ac", "1", source,
+            }));
+
+            var target = Path.Combine(dir, "out.mkv");
+            var job = new JobSpec
+            {
+                Input = source, Target = target,
+                VideoMode = StreamMode.Encode, VideoEncoder = "ffv1", PixelFormat = "yuv420p",
+                Width = 1280, Height = 720, Fit = fit, FrameRate = "50", DeinterlaceFilter = "bwdif",
+                AudioMode = StreamMode.Encode, AudioEncoder = "flac", SampleRate = 48000, Channels = 2,
+            };
+            Assert.Null(CommandBuilder.Validate(job));
+            var log = new List<string>();
+            var job2 = new JobRunner();
+            job2.LogLine += log.Add;
+            var exit = await job2.RunAsync(ffmpeg, CommandBuilder.Build(job));
+            Assert.True(exit == 0, string.Join(Environment.NewLine, log));
+
+            var ffprobe = Path.Combine(Path.GetDirectoryName(ffmpeg)!, Introspection.FfmpegLocator.ExecutableName("ffprobe"));
+            var info = await new MediaProber(new Introspection.ProcessRunner()).ProbeAsync(ffprobe, target);
+            output.WriteLine(string.Join(Environment.NewLine, info.Streams.Select(s => s.Summary)));
+            Assert.Contains("1280x720, yuv420p, 50 fps", info.Streams.Single(s => s.Type == "video").Summary, StringComparison.Ordinal);
+            Assert.Contains("48000 Hz, stereo", info.Streams.Single(s => s.Type == "audio").Summary, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Fact]

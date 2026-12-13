@@ -16,6 +16,19 @@ public enum StreamMode
     Disabled,
 }
 
+/// <summary>How the picture is adapted when the output size has a different aspect ratio.</summary>
+public enum FitMode
+{
+    /// <summary>Keep the whole picture, add black bars (scale down + pad).</summary>
+    Fit,
+
+    /// <summary>Fill the frame, cut the excess (scale up + crop).</summary>
+    Fill,
+
+    /// <summary>Distort the picture to the exact size.</summary>
+    Stretch,
+}
+
 public enum DestinationKind
 {
     File,
@@ -49,9 +62,35 @@ public sealed record JobSpec
 
     public IReadOnlyDictionary<string, string> VideoOptions { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>Output width in pixels; null keeps the source size (or follows the height).</summary>
+    public int? Width { get; init; }
+
+    /// <summary>Output height in pixels; null keeps the source size (or follows the width).</summary>
+    public int? Height { get; init; }
+
+    public FitMode Fit { get; init; }
+
+    /// <summary>Output frame rate for the fps filter ("25", "30000/1001"); null keeps the source rate.</summary>
+    public string? FrameRate { get; init; }
+
+    /// <summary>Deinterlacing filter (e.g. bwdif, yadif); null for none.</summary>
+    public string? DeinterlaceFilter { get; init; }
+
+    /// <summary>-b:v value, e.g. "6M".</summary>
+    public string? VideoBitrate { get; init; }
+
     public StreamMode AudioMode { get; init; }
 
     public string? AudioEncoder { get; init; }
 
     public IReadOnlyDictionary<string, string> AudioOptions { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>-ar value in Hz; null keeps the source rate.</summary>
+    public int? SampleRate { get; init; }
+
+    /// <summary>-ac value; null keeps the source channel count.</summary>
+    public int? Channels { get; init; }
+
+    /// <summary>-b:a value, e.g. "192k".</summary>
+    public string? AudioBitrate { get; init; }
 }

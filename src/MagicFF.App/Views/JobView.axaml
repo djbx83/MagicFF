@@ -59,7 +59,7 @@
                 <Border Classes="card">
                     <StackPanel Spacing="8">
                         <TextBlock Classes="step" Text="2 · Where do you want to send it?" />
-                        <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" Grid.IsSharedSizeScope="True">
+                        <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto" Grid.IsSharedSizeScope="True">
                             <TextBlock Classes="label" Text="Send to" />
                             <ComboBox Grid.Column="1" ItemsSource="{Binding DestinationKinds}" SelectedItem="{Binding SelectedDestinationKind}"
                                       HorizontalAlignment="Stretch" />
@@ -83,21 +83,59 @@
                 <Border Classes="card">
                     <StackPanel Spacing="8">
                         <TextBlock Classes="step" Text="3 · Video" />
-                        <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto">
+                        <Grid ColumnDefinitions="130,*">
                             <TextBlock Classes="label" Text="Video" />
                             <ComboBox Grid.Column="1" ItemsSource="{Binding StreamModes}" SelectedItem="{Binding SelectedVideoMode}"
                                       HorizontalAlignment="Stretch" />
-
-                            <TextBlock Grid.Row="1" Classes="label" Text="Encoder" Margin="0,8,12,0" IsVisible="{Binding IsVideoEncode}" />
-                            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding VideoEncoders}" SelectedItem="{Binding SelectedVideoEncoder}"
-                                      HorizontalAlignment="Stretch" Margin="0,8,0,0" MaxDropDownHeight="500"
-                                      IsVisible="{Binding IsVideoEncode}" PlaceholderText="Choose an encoder (e.g. libx264)" />
-
-                            <TextBlock Grid.Row="2" Classes="label" Text="Pixel format" Margin="0,8,12,0" IsVisible="{Binding CanPickPixelFormat}" />
-                            <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding PixelFormats}" SelectedItem="{Binding SelectedPixelFormat}"
-                                      HorizontalAlignment="Stretch" Margin="0,8,0,0" MaxDropDownHeight="500"
-                                      IsVisible="{Binding CanPickPixelFormat}" />
                         </Grid>
+                        <Grid ColumnDefinitions="130,*" IsVisible="{Binding IsVideoEncode}">
+                            <TextBlock Classes="label" Text="Encoder" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding VideoEncoders}" SelectedItem="{Binding SelectedVideoEncoder}"
+                                      HorizontalAlignment="Stretch" MaxDropDownHeight="500"
+                                      PlaceholderText="Choose an encoder (e.g. libx264)" />
+                        </Grid>
+
+                        <StackPanel Spacing="8" IsVisible="{Binding CanPickPixelFormat}">
+                            <Grid ColumnDefinitions="130,*,Auto,Auto,Auto">
+                                <TextBlock Classes="label" Text="Resolution" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding Resolutions}" SelectedItem="{Binding SelectedResolution}"
+                                          HorizontalAlignment="Stretch" MaxDropDownHeight="500" />
+                                <TextBox Grid.Column="2" Text="{Binding CustomWidth}" PlaceholderText="width" Width="90" Margin="8,0,0,0"
+                                         IsVisible="{Binding IsCustomResolution}" />
+                                <TextBlock Grid.Column="3" Text="×" VerticalAlignment="Center" Margin="6,0"
+                                           IsVisible="{Binding IsCustomResolution}" />
+                                <TextBox Grid.Column="4" Text="{Binding CustomHeight}" PlaceholderText="height" Width="90"
+                                         IsVisible="{Binding IsCustomResolution}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="130,*" IsVisible="{Binding IsResized}">
+                                <TextBlock Classes="label" Text="Aspect ratio" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding FitModes}" SelectedItem="{Binding SelectedFit}"
+                                          HorizontalAlignment="Stretch" />
+                            </Grid>
+                            <Grid ColumnDefinitions="130,*,Auto">
+                                <TextBlock Classes="label" Text="Frame rate (fps)" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding FrameRates}" SelectedItem="{Binding SelectedFrameRate}"
+                                          HorizontalAlignment="Stretch" />
+                                <TextBox Grid.Column="2" Text="{Binding CustomFrameRate}" PlaceholderText="e.g. 12.5" Width="120" Margin="8,0,0,0"
+                                         IsVisible="{Binding IsCustomFrameRate}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Classes="label" Text="Pixel format" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding PixelFormats}" SelectedItem="{Binding SelectedPixelFormat}"
+                                          HorizontalAlignment="Stretch" MaxDropDownHeight="500" />
+                            </Grid>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Classes="label" Text="Bitrate" />
+                                <TextBox Grid.Column="1" Text="{Binding VideoBitrate}"
+                                         PlaceholderText="Automatic — or e.g. 6M, 2500k (ignored by uncompressed outputs such as NDI)" />
+                            </Grid>
+                            <CheckBox IsChecked="{Binding Deinterlace}" IsEnabled="{Binding CanDeinterlace}" Margin="130,0,0,0"
+                                      Content="Deinterlace (for interlaced sources: TV, 1080i, 576i)" />
+                        </StackPanel>
+                        <TextBlock Text="Copying keeps the original video untouched: resolution and frame rate cannot change. Choose Automatic or Re-encode to change them."
+                                   TextWrapping="Wrap" Opacity="0.6" FontStyle="Italic"
+                                   IsVisible="{Binding !CanPickPixelFormat}" />
+
                         <Panel IsVisible="{Binding IsVideoEncode}"><v:OptionEditorView DataContext="{Binding VideoOptions}" /></Panel>
                     </StackPanel>
                 </Border>
@@ -106,16 +144,34 @@
                 <Border Classes="card">
                     <StackPanel Spacing="8">
                         <TextBlock Classes="step" Text="4 · Audio" />
-                        <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto">
+                        <Grid ColumnDefinitions="130,*">
                             <TextBlock Classes="label" Text="Audio" />
                             <ComboBox Grid.Column="1" ItemsSource="{Binding StreamModes}" SelectedItem="{Binding SelectedAudioMode}"
                                       HorizontalAlignment="Stretch" />
-
-                            <TextBlock Grid.Row="1" Classes="label" Text="Encoder" Margin="0,8,12,0" IsVisible="{Binding IsAudioEncode}" />
-                            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding AudioEncoders}" SelectedItem="{Binding SelectedAudioEncoder}"
-                                      HorizontalAlignment="Stretch" Margin="0,8,0,0" MaxDropDownHeight="500"
-                                      IsVisible="{Binding IsAudioEncode}" PlaceholderText="Choose an encoder (e.g. aac)" />
                         </Grid>
+                        <Grid ColumnDefinitions="130,*" IsVisible="{Binding IsAudioEncode}">
+                            <TextBlock Classes="label" Text="Encoder" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding AudioEncoders}" SelectedItem="{Binding SelectedAudioEncoder}"
+                                      HorizontalAlignment="Stretch" MaxDropDownHeight="500"
+                                      PlaceholderText="Choose an encoder (e.g. aac)" />
+                        </Grid>
+                        <StackPanel Spacing="8" IsVisible="{Binding IsAudioProcessed}">
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Classes="label" Text="Sample rate" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding SampleRates}" SelectedItem="{Binding SelectedSampleRate}"
+                                          HorizontalAlignment="Stretch" />
+                            </Grid>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Classes="label" Text="Channels" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding ChannelChoices}" SelectedItem="{Binding SelectedChannels}"
+                                          HorizontalAlignment="Stretch" />
+                            </Grid>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Classes="label" Text="Bitrate" />
+                                <TextBox Grid.Column="1" Text="{Binding AudioBitrate}"
+                                         PlaceholderText="Automatic — or e.g. 192k (ignored by uncompressed outputs such as NDI)" />
+                            </Grid>
+                        </StackPanel>
                         <Panel IsVisible="{Binding IsAudioEncode}"><v:OptionEditorView DataContext="{Binding AudioOptions}" /></Panel>
                     </StackPanel>
                 </Border>

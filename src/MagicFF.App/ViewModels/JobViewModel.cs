@@ -41,6 +41,27 @@ public sealed partial class JobViewModel : ViewModelBase
         SelectedDestinationKind = DestinationKinds[0];
         SelectedVideoMode = StreamModes[0];
         SelectedAudioMode = StreamModes[0];
+        SelectedResolution = Resolutions[0];
+        SelectedFit = FitModes[0];
+        SelectedFrameRate = FrameRates[0];
+        SelectedSampleRate = SampleRates[0];
+        SelectedChannels = ChannelChoices[0];
+    }
+
+    private static readonly HashSet<string> SettingProperties = new(StringComparer.Ordinal)
+    {
+        nameof(SelectedResolution), nameof(CustomWidth), nameof(CustomHeight), nameof(SelectedFit),
+        nameof(SelectedFrameRate), nameof(CustomFrameRate), nameof(Deinterlace), nameof(VideoBitrate),
+        nameof(SelectedSampleRate), nameof(SelectedChannels), nameof(AudioBitrate),
+    };
+
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName is { } name && SettingProperties.Contains(name))
+        {
+            Rebuild();
+        }
     }
 
     public IReadOnlyList<ChoiceItem> DestinationKinds { get; } =
@@ -116,6 +137,84 @@ public sealed partial class JobViewModel : ViewModelBase
 
     public bool CanPickPixelFormat => SelectedVideoMode.Value is nameof(StreamMode.Encode) or nameof(StreamMode.Auto);
 
+    // Output picture settings (applied through filters available in the build).
+    private const string CustomValue = "custom";
+
+    public IReadOnlyList<ChoiceItem> Resolutions { get; } =
+    [
+        new(string.Empty, "Same as source"),
+        new("3840x2160", "3840 × 2160  (4K UHD)"),
+        new("2560x1440", "2560 × 1440  (QHD)"),
+        new("1920x1080", "1920 × 1080  (Full HD)"),
+        new("1280x720", "1280 × 720  (HD)"),
+        new("1024x576", "1024 × 576"),
+        new("960x540", "960 × 540"),
+        new("720x576", "720 × 576  (PAL SD)"),
+        new("720x480", "720 × 480  (NTSC SD)"),
+        new("640x360", "640 × 360"),
+        new("1080x1920", "1080 × 1920  (vertical)"),
+        new(CustomValue, "Custom…"),
+    ];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomResolution), nameof(IsResized))]
+    public partial ChoiceItem SelectedResolution { get; set; }
+
+    public bool IsCustomResolution => SelectedResolution.Value == CustomValue;
+
+    public bool IsResized => SelectedResolution.Value.Length > 0;
+
+    [ObservableProperty]
+    public partial string CustomWidth { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string CustomHeight { get; set; } = string.Empty;
+
+    public IReadOnlyList<ChoiceItem> FitModes { get; } =
+    [
+        new(nameof(FitMode.Fit), "Fit — whole picture, black bars if needed"),
+        new(nameof(FitMode.Fill), "Fill — fill the frame, crop the excess"),
+        new(nameof(FitMode.Stretch), "Stretch — distort to the exact size"),
+    ];
+
+    [ObservableProperty]
+    public partial ChoiceItem SelectedFit { get; set; }
+
+    public IReadOnlyList<ChoiceItem> FrameRates { get; } =
+    [
+        new(string.Empty, "Same as source"),
+        new("24000/1001", "23.976"),
+        new("24", "24"),
+        new("25", "25"),
+        new("30000/1001", "29.97"),
+        new("30", "30"),
+        new("50", "50"),
+        new("60000/1001", "59.94"),
+        new("60", "60"),
+        new(CustomValue, "Custom…"),
+    ];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomFrameRate))]
+    public partial ChoiceItem SelectedFrameRate { get; set; }
+
+    public bool IsCustomFrameRate => SelectedFrameRate.Value == CustomValue;
+
+    [ObservableProperty]
+    public partial string CustomFrameRate { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool Deinterlace { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanDeinterlace))]
+    public partial string? DeinterlaceFilter { get; set; }
+
+    public bool CanDeinterlace => DeinterlaceFilter is not null;
+
+    [ObservableProperty]
+    public partial string VideoBitrate { get; set; } = string.Empty;
+
     [ObservableProperty]
     public partial IReadOnlyList<ChoiceItem> VideoEncoders { get; set; } = [];
 
@@ -131,10 +230,39 @@ public sealed partial class JobViewModel : ViewModelBase
     // ---------- audio
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAudioEncode))]
+    [NotifyPropertyChangedFor(nameof(IsAudioEncode), nameof(IsAudioProcessed))]
     public partial ChoiceItem SelectedAudioMode { get; set; }
 
     public bool IsAudioEncode => SelectedAudioMode.Value == nameof(StreamMode.Encode);
+
+    /// <summary>Sample rate, channels and bitrate apply only when the audio is (re)encoded.</summary>
+    public bool IsAudioProcessed => SelectedAudioMode.Value is nameof(StreamMode.Encode) or nameof(StreamMode.Auto);
+
+    public IReadOnlyList<ChoiceItem> SampleRates { get; } =
+    [
+        new(string.Empty, "Same as source"),
+        new("44100", "44.1 kHz"),
+        new("48000", "48 kHz"),
+        new("96000", "96 kHz"),
+    ];
+
+    [ObservableProperty]
+    public partial ChoiceItem SelectedSampleRate { get; set; }
+
+    public IReadOnlyList<ChoiceItem> ChannelChoices { get; } =
+    [
+        new(string.Empty, "Same as source"),
+        new("1", "Mono"),
+        new("2", "Stereo"),
+        new("6", "5.1"),
+        new("8", "7.1"),
+    ];
+
+    [ObservableProperty]
+    public partial ChoiceItem SelectedChannels { get; set; }
+
+    [ObservableProperty]
+    public partial string AudioBitrate { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial IReadOnlyList<ChoiceItem> AudioEncoders { get; set; } = [];
@@ -191,6 +319,8 @@ public sealed partial class JobViewModel : ViewModelBase
         ];
         PixelFormats = _allPixelFormats;
         SelectedPixelFormat = PixelFormats[0];
+        var filters = components.Where(c => c.Kind == ComponentKind.Filter).Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
+        DeinterlaceFilter = new[] { "bwdif", "yadif" }.FirstOrDefault(filters.Contains);
         SelectedVideoEncoder = null;
         SelectedAudioEncoder = null;
         RefreshFormats();
@@ -416,6 +546,7 @@ public sealed partial class JobViewModel : ViewModelBase
         }
 
         var videoMode = Enum.Parse<StreamMode>(SelectedVideoMode.Value);
+        var size = OutputSize();
         var audioMode = Enum.Parse<StreamMode>(SelectedAudioMode.Value);
         return new JobSpec
         {
@@ -432,6 +563,15 @@ public sealed partial class JobViewModel : ViewModelBase
             AudioMode = audioMode,
             AudioEncoder = SelectedAudioEncoder?.Value,
             AudioOptions = audioMode == StreamMode.Encode ? AudioOptions.GetValues() : new Dictionary<string, string>(),
+            Width = size.Width,
+            Height = size.Height,
+            Fit = Enum.Parse<FitMode>(SelectedFit.Value),
+            FrameRate = IsCustomFrameRate ? CustomFrameRate.Trim() : NullIfEmpty(SelectedFrameRate.Value),
+            DeinterlaceFilter = Deinterlace ? DeinterlaceFilter : null,
+            VideoBitrate = NullIfEmpty(VideoBitrate.Trim()),
+            SampleRate = int.TryParse(SelectedSampleRate.Value, out var ar) ? ar : null,
+            Channels = int.TryParse(SelectedChannels.Value, out var ac) ? ac : null,
+            AudioBitrate = NullIfEmpty(AudioBitrate.Trim()),
         };
     }
 
@@ -444,8 +584,50 @@ public sealed partial class JobViewModel : ViewModelBase
             return;
         }
 
-        Problem = CommandBuilder.Validate(spec) ?? string.Empty;
+        Problem = SettingsProblem() ?? CommandBuilder.Validate(spec) ?? string.Empty;
         CommandPreview = CommandBuilder.ToDisplayString(_schema.FfmpegPath, CommandBuilder.Build(spec));
+    }
+
+    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
+
+    private (int? Width, int? Height) OutputSize()
+    {
+        if (IsCustomResolution)
+        {
+            return (ParseSize(CustomWidth), ParseSize(CustomHeight));
+        }
+
+        var parts = SelectedResolution.Value.Split('x');
+        return parts.Length == 2 && int.TryParse(parts[0], out var w) && int.TryParse(parts[1], out var h) ? (w, h) : (null, null);
+    }
+
+    private static int? ParseSize(string text) =>
+        int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
+
+    private string? SettingsProblem()
+    {
+        if (IsCustomResolution)
+        {
+            foreach (var (text, what) in new[] { (CustomWidth, "width"), (CustomHeight, "height") })
+            {
+                if (text.Trim().Length > 0 && ParseSize(text) is null)
+                {
+                    return $"The {what} must be a whole number of pixels.";
+                }
+            }
+
+            if (CustomWidth.Trim().Length == 0 && CustomHeight.Trim().Length == 0)
+            {
+                return "Enter the width and/or the height (leave one empty to keep the proportions).";
+            }
+        }
+
+        if (IsCustomFrameRate && !System.Text.RegularExpressions.Regex.IsMatch(CustomFrameRate.Trim(), @"^\d+(\.\d+)?(/\d+)?$"))
+        {
+            return "Frame rate: a number like 25, 29.97 or 30000/1001.";
+        }
+
+        return null;
     }
 
     private async Task LoadOptionsAsync(ComponentKind kind, string name, OptionEditorViewModel editor)
