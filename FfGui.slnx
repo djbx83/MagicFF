@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FfGui.App/FfGui.App.csproj" />
+    <Project Path="src/FfGui.Core/FfGui.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FfGui.Core.Tests/FfGui.Core.Tests.csproj" />
+  </Folder>
+</Solution>
