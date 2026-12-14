@@ -12,6 +12,9 @@ public sealed partial class JobViewModel
 {
     private bool _applyingPreset;
 
+    /// <summary>Stop listening to shared events when the worker is removed.</summary>
+    public void Detach() => PresetsChanged -= OnPresetsChanged;
+
     [ObservableProperty]
     public partial IReadOnlyList<string> PresetNames { get; set; } = [];
 
@@ -56,6 +59,7 @@ public sealed partial class JobViewModel
         {
             _presets.Save(name, ToPreset());
             ReloadPresetNames(select: name);
+            PresetsChanged?.Invoke();
             PresetMessage = $"Preset “{name}” saved.";
         }
         catch (Exception ex)
@@ -76,8 +80,14 @@ public sealed partial class JobViewModel
 
         _presets.Delete(name);
         ReloadPresetNames();
+        PresetsChanged?.Invoke();
         PresetMessage = $"Preset “{name}” deleted.";
     }
+
+    /// <summary>Raised when any worker saves or deletes a preset, so every worker lists the same names.</summary>
+    private static event Action? PresetsChanged;
+
+    private void OnPresetsChanged() => ReloadPresetNames(select: SelectedPreset);
 
     private void ReloadPresetNames(string? select = null)
     {
@@ -130,6 +140,10 @@ public sealed partial class JobViewModel
         SampleRate = SelectedSampleRate.Value,
         Channels = SelectedChannels.Value,
         AudioBitrate = AudioBitrate,
+        RestartPolicy = SelectedRestartPolicy.Value,
+        RestartDelay = RestartDelay,
+        MaxRestarts = MaxRestarts,
+        StallSeconds = StallSeconds,
     };
 
     /// <summary>
@@ -187,6 +201,11 @@ public sealed partial class JobViewModel
             SelectedSampleRate = Pick(SampleRates, p.SampleRate) ?? SelectedSampleRate;
             SelectedChannels = Pick(ChannelChoices, p.Channels) ?? SelectedChannels;
             AudioBitrate = p.AudioBitrate;
+
+            SelectedRestartPolicy = Pick(RestartPolicies, p.RestartPolicy) ?? SelectedRestartPolicy;
+            RestartDelay = p.RestartDelay.Length > 0 ? p.RestartDelay : RestartDelay;
+            MaxRestarts = p.MaxRestarts;
+            StallSeconds = p.StallSeconds.Length > 0 ? p.StallSeconds : StallSeconds;
 
             // Last: changing source or destination re-suggests it.
             ReadAtNativeRate = p.ReadAtNativeRate;

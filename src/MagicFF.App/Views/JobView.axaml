@@ -35,7 +35,8 @@
         <Style Selector="ComboBox">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="MaxDropDownHeight" Value="520" />
-            <Setter Property="ItemTemplate" Value="{StaticResource PlainChoice}" />
+            <Setter Property="ItemTemplate" Value="{StaticResource ChoiceWithHint}" />
+            <Setter Property="SelectionBoxItemTemplate" Value="{StaticResource PlainChoice}" />
         </Style>
         <Style Selector="StackPanel.field">
             <Setter Property="Margin" Value="0,0,0,12" />
@@ -46,6 +47,29 @@
 
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="8,12,16,12" Spacing="16">
+
+                <!-- ================= WORKER HEADER ================= -->
+                <Border Classes="card">
+                    <Grid ColumnDefinitions="*,24,Auto">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="kicker" Text="WORKER" />
+                            <TextBox Text="{Binding Name}" FontSize="20" FontWeight="SemiBold" PlaceholderText="Name of this worker"
+                                     Background="Transparent" BorderThickness="0,0,0,1" Padding="0,2" MaxWidth="520" HorizontalAlignment="Left" MinWidth="260" />
+                            <TextBlock Text="{Binding Summary}" Classes="hint" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Classes="label" Text="Preset" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <ComboBox ItemsSource="{Binding PresetNames}" SelectedItem="{Binding SelectedPreset}" Width="200"
+                                          ItemTemplate="{x:Null}" SelectionBoxItemTemplate="{x:Null}" PlaceholderText="Load a preset…" />
+                                <TextBox Text="{Binding NewPresetName}" Width="170" PlaceholderText="Save as…" />
+                                <Button Content="Save" Command="{Binding SavePresetCommand}" />
+                                <Button Content="Delete" Command="{Binding DeletePresetCommand}" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding PresetMessage}" Classes="hint" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
 
                 <Grid ColumnDefinitions="*,16,*">
 
@@ -291,6 +315,31 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+
+                <!-- ================= WATCHDOG ================= -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="kicker" Text="WATCHDOG" />
+                        <TextBlock Classes="title" Text="If ffmpeg stops, crashes or hangs" />
+                        <ListBox Classes="segmented" ItemsSource="{Binding RestartPolicies}" SelectedItem="{Binding SelectedRestartPolicy}" MaxWidth="640" HorizontalAlignment="Left" />
+                        <Grid ColumnDefinitions="180,16,180,16,220,*" IsVisible="{Binding IsWatchdogOn}">
+                            <StackPanel>
+                                <TextBlock Classes="label" Text="Wait before restarting (s)" />
+                                <TextBox Text="{Binding RestartDelay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Classes="label" Text="Give up after (restarts)" />
+                                <TextBox Text="{Binding MaxRestarts}" PlaceholderText="never" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Classes="label" Text="Hung if no progress for (s)" />
+                                <TextBox Text="{Binding StallSeconds}" PlaceholderText="0 = don't check" />
+                            </StackPanel>
+                        </Grid>
+                        <CheckBox IsChecked="{Binding AutoStart}" Margin="0,12,0,0"
+                                  Content="Start this worker when MagicFF opens" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
 
@@ -306,6 +355,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="16">
                             <TextBlock Text="{Binding RunStatus}" FontWeight="SemiBold" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding ProgressText}" Classes="hint" />
+                            <TextBlock Text="{Binding RestartCount, StringFormat='restarted {0}×'}" Classes="warning" IsVisible="{Binding HasRestarts}" />
                         </StackPanel>
                         <ProgressBar Value="{Binding ProgressPercent}" Maximum="100" IsVisible="{Binding HasKnownDuration}" />
                     </StackPanel>

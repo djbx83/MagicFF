@@ -24,12 +24,10 @@ public sealed partial class JobViewModel : ViewModelBase
     private readonly ProcessRunner _processRunner;
     private readonly Services.PresetStore _presets = new();
     private FfmpegSchema? _schema;
-    private JobRunner? _runner;
     private CancellationTokenSource? _probeCts;
     private MediaInfo? _media;
     private TimeSpan? _runDuration;
     private string? _ffprobePath;
-    private bool _stopRequested;
     private string _lastErrorLine = string.Empty;
     private IReadOnlyList<ChoiceItem> _allPixelFormats = [];
     private ChoiceItem? _autoFormat;
@@ -48,6 +46,7 @@ public sealed partial class JobViewModel : ViewModelBase
         GeneratorSize = GeneratorSizes.First(r => r.Value == "1920x1080");
         GeneratorRate = GeneratorRates.First(r => r.Value == "25");
         SelectedCaptureMode = CaptureModes[0];
+        SelectedRestartPolicy = RestartPolicies[0];
         CaptureRate = GeneratorRates.First(r => r.Value == "30");
         SelectedCaptureAudio = CaptureAudioDevices[0];
         ReloadPresetNames();
@@ -59,6 +58,7 @@ public sealed partial class JobViewModel : ViewModelBase
         SelectedFrameRate = FrameRates[0];
         SelectedSampleRate = SampleRates[0];
         SelectedChannels = ChannelChoices[0];
+        PresetsChanged += OnPresetsChanged;
     }
 
     private static readonly HashSet<string> SettingProperties = new(StringComparer.Ordinal)
@@ -67,7 +67,7 @@ public sealed partial class JobViewModel : ViewModelBase
         nameof(SelectedFrameRate), nameof(CustomFrameRate), nameof(Deinterlace), nameof(VideoBitrate),
         nameof(SelectedSampleRate), nameof(SelectedChannels), nameof(AudioBitrate),
         nameof(SelectedCaptureMode), nameof(SelectedMonitor), nameof(SelectedWindow), nameof(CaptureRate),
-        nameof(CaptureCursor), nameof(SelectedCaptureAudio),
+        nameof(CaptureCursor), nameof(SelectedCaptureAudio), nameof(Target), nameof(Input),
         nameof(Duration), nameof(GeneratorSize), nameof(GeneratorRate), nameof(Caption), nameof(ShowTimecode), nameof(ShowClock),
     };
 
@@ -661,70 +661,26 @@ public sealed partial class JobViewModel : ViewModelBase
     [RelayCommand]
     private Task ProbeAsync() => ProbeCoreAsync(delay: TimeSpan.Zero);
 
-    private bool CanStart() => !IsRunning && !HasProblem;
-
-    [RelayCommand(CanExecute = nameof(CanStart))]
-    private async Task StartAsync()
-    {
-        if (_schema is null || BuildSpec() is not { } spec || CommandBuilder.Validate(spec) is not null)
-        {
-            return;
-        }
-
-        var args = CommandBuilder.Build(spec);
-        // libcaca draws into the console of ffmpeg: give it one. Every other output runs hidden.
-        var runner = new JobRunner { ShowWindow = spec.Format == "caca" };
-        runner.Progress += p => Dispatcher.UIThread.Post(() => ShowProgress(p));
-        runner.LogLine += line => Dispatcher.UIThread.Post(() => AppendLog(line));
-        _runner = runner;
-        _stopRequested = false;
-        _lastErrorLine = string.Empty;
-        Log.Clear();
-        AppendLog(CommandPreview);
-        ProgressText = "Starting…";
-        ProgressPercent = 0;
-        _runDuration = PlannedDuration();
-        HasKnownDuration = _runDuration is not null;
-        RunStatus = "Running";
-        IsRunning = true;
-        try
-        {
-            var ffmpeg = _schema.FfmpegPath;
-            var exitCode = await Task.Run(() => runner.RunAsync(ffmpeg, args));
-            RunStatus = _stopRequested ? "Stopped."
-                : exitCode == 0 ? "Finished."
-                : $"ffmpeg stopped with an error (exit code {exitCode}). {_lastErrorLine}";
-        }
-        catch (Exception ex)
-        {
-            RunStatus = "Could not start ffmpeg: " + ex.Message;
-        }
-        finally
-        {
-            IsRunning = false;
-            _runner = null;
-        }
-    }
-
-    private bool CanStop() => IsRunning;
-
-    [RelayCommand(CanExecute = nameof(CanStop))]
-    private async Task StopAsync()
-    {
-        if (_runner is { } runner)
-        {
-            _stopRequested = true;
-            RunStatus = "Stopping…";
-            await runner.StopAsync();
-        }
-    }
-
     // ---------- helpers
+
+    // The most used components first; everything else the build has follows alphabetically.
+    private static readonly string[] CommonFirst =
+    [
+        // video encoders
+        "libx264", "h264_nvenc", "h264_qsv", "h264_amf", "libx265", "hevc_nvenc", "hevc_qsv", "hevc_amf",
+        "libsvtav1", "av1_nvenc", "libaom-av1", "prores_ks", "dnxhd", "mpeg2video", "ffv1", "mjpeg", "rawvideo",
+        // audio encoders
+        "aac", "libfdk_aac", "libopus", "libmp3lame", "ac3", "eac3", "pcm_s16le", "pcm_s24le", "flac", "mp2",
+        // formats
+        "mp4", "matroska", "mov", "mpegts", "flv", "webm", "mxf", "hls", "rtp_mpegts", "rtsp", "wav", "mp3", "image2",
+        "libndi_newtek", "decklink",
+    ];
 
     private static IReadOnlyList<ChoiceItem> Choices(IEnumerable<Component> components) =>
         components
-            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(c => new ChoiceItem(c.Name, c.Description.Length > 0 ? $"{c.Name} — {c.Description}" : c.Name))
+            .OrderBy(c => Array.IndexOf(CommonFirst, c.Name) is var i && i >= 0 ? i : int.MaxValue)
+            .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(c => new ChoiceItem(c.Name, c.Name, c.Description))
             .ToArray();
 
     private void RefreshFormats()
@@ -910,6 +866,7 @@ public sealed partial class JobViewModel : ViewModelBase
         }
 
         Problem = SettingsProblem() ?? CommandBuilder.Validate(spec) ?? string.Empty;
+        UpdateSummary(spec);
         CommandPreview = CommandBuilder.ToDisplayString(_schema.FfmpegPath, CommandBuilder.Build(spec));
     }
 
@@ -1004,7 +961,7 @@ public sealed partial class JobViewModel : ViewModelBase
         filters
             .OrderBy(c => Array.IndexOf(preferred, c.Name) is var i && i >= 0 ? i : int.MaxValue)
             .ThenBy(c => c.Name, StringComparer.Ordinal)
-            .Select(c => new ChoiceItem(c.Name, $"{c.Name} — {c.Description}"));
+            .Select(c => new ChoiceItem(c.Name, c.Name, c.Description));
 
     private async Task LoadGeneratorAsync(string? name, OptionEditorViewModel editor, bool isVideo)
     {

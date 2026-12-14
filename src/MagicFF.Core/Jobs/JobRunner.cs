@@ -147,6 +147,22 @@ public sealed class JobRunner
         }
     }
 
+    /// <summary>Ends ffmpeg at once (used when it hangs).</summary>
+    public void Kill()
+    {
+        try
+        {
+            if (_process is { HasExited: false } process)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Exited meanwhile.
+        }
+    }
+
     /// <summary>Asks ffmpeg to finish ("q"), so files are closed properly; kills it after a grace period.</summary>
     public async Task StopAsync(TimeSpan? grace = null)
     {

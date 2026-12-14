@@ -13,6 +13,30 @@ public partial class MainWindow : Window
         InitializeComponent();
     }
 
+    private bool _readyToClose;
+
+    /// <summary>Saves the workers and stops every ffmpeg cleanly before the window goes away.</summary>
+    protected override async void OnClosing(WindowClosingEventArgs e)
+    {
+        if (_readyToClose || DataContext is not MainViewModel vm)
+        {
+            base.OnClosing(e);
+            return;
+        }
+
+        e.Cancel = true;
+        vm.SaveWorkers();
+        try
+        {
+            await vm.StopAllAsync();
+        }
+        finally
+        {
+            _readyToClose = true;
+            Close();
+        }
+    }
+
     private async void OnBrowseClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainViewModel vm)

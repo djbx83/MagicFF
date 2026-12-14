@@ -55,6 +55,8 @@
 
         <!-- segmented selector: a ListBox whose items are big buttons, the chosen one filled with the accent -->
         <Style Selector="ListBox.segmented">
+            <!-- a selection change must not scroll the page that contains the selector -->
+            <Setter Property="AutoScrollToSelectedItem" Value="False" />
             <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CornerRadius" Value="8" />

@@ -93,6 +93,58 @@ public sealed record JobPreset
     public string Channels { get; init; } = string.Empty;
 
     public string AudioBitrate { get; init; } = string.Empty;
+
+    public string RestartPolicy { get; init; } = string.Empty;
+
+    public string RestartDelay { get; init; } = string.Empty;
+
+    public string MaxRestarts { get; init; } = string.Empty;
+
+    public string StallSeconds { get; init; } = string.Empty;
+}
+
+/// <summary>A worker as saved between sessions.</summary>
+public sealed record WorkerState
+{
+    public string Name { get; init; } = string.Empty;
+
+    public bool AutoStart { get; init; }
+
+    public JobPreset Job { get; init; } = new();
+}
+
+/// <summary>The list of workers, in %LOCALAPPDATA%/MagicFF/workers.json.</summary>
+public sealed class WorkerStore
+{
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public WorkerStore(string? path = null)
+    {
+        Path = path ?? System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MagicFF", "workers.json");
+    }
+
+    public string Path { get; }
+
+    public IReadOnlyList<WorkerState> Load()
+    {
+        try
+        {
+            return File.Exists(Path) ? JsonSerializer.Deserialize<List<WorkerState>>(File.ReadAllText(Path), Json) ?? [] : [];
+        }
+        catch (Exception ex) when (ex is JsonException or IOException)
+        {
+            return [];
+        }
+    }
+
+    public void Save(IEnumerable<WorkerState> workers)
+    {
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
+        var temp = Path + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(workers.ToList(), Json));
+        File.Move(temp, Path, overwrite: true);
+    }
 }
 
 /// <summary>Presets as JSON files in %LOCALAPPDATA%/MagicFF/presets (one file per preset).</summary>

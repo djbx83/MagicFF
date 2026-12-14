@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,11 +31,184 @@ public partial class MainViewModel : ViewModelBase
         _locator = new FfmpegLocator(runner);
         _schemaService = new SchemaService(runner, cache);
         _settingsStore = settingsStore;
-        Job = new JobViewModel(runner);
+        _runner = runner;
+        AddWorkerCore(new JobViewModel(runner) { Name = "Worker 1" });
+        SelectedWorker = Workers[0];
     }
 
-    /// <summary>The task-oriented screen (source → destination → start).</summary>
-    public JobViewModel Job { get; }
+    private readonly ProcessRunner _runner;
+    private readonly WorkerStore _workerStore = new();
+    private bool _workersRestored;
+
+    /// <summary>Jobs that can run side by side, each with its own ffmpeg process and settings.</summary>
+    public ObservableCollection<JobViewModel> Workers { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveWorkerCommand), nameof(DuplicateWorkerCommand))]
+    public partial JobViewModel? SelectedWorker { get; set; }
+
+    [ObservableProperty]
+    public partial string WorkersSummary { get; set; } = string.Empty;
+
+    private void AddWorkerCore(JobViewModel worker)
+    {
+        if (_schema is not null)
+        {
+            worker.SetSchema(_schema);
+        }
+
+        worker.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(JobViewModel.IsRunning) or nameof(JobViewModel.State))
+            {
+                UpdateWorkersSummary();
+            }
+        };
+        Workers.Add(worker);
+        UpdateWorkersSummary();
+    }
+
+    private void UpdateWorkersSummary()
+    {
+        var running = Workers.Count(w => w.IsRunning);
+        WorkersSummary = $"{Workers.Count} worker(s) · {running} running";
+    }
+
+    private string NextWorkerName()
+    {
+        var n = Workers.Count + 1;
+        while (Workers.Any(w => w.Name == $"Worker {n}"))
+        {
+            n++;
+        }
+
+        return $"Worker {n}";
+    }
+
+    [RelayCommand]
+    private void AddWorker()
+    {
+        var worker = new JobViewModel(_runner) { Name = NextWorkerName() };
+        AddWorkerCore(worker);
+        SelectedWorker = worker;
+    }
+
+    private bool HasSelection() => SelectedWorker is not null;
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void DuplicateWorker()
+    {
+        if (SelectedWorker is not { } source)
+        {
+            return;
+        }
+
+        var copy = new JobViewModel(_runner) { Name = source.Name + " (copy)" };
+        AddWorkerCore(copy);
+        copy.Apply(source.ToPreset());
+        copy.AutoStart = source.AutoStart;
+        SelectedWorker = copy;
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private async Task RemoveWorkerAsync()
+    {
+        if (SelectedWorker is not { } worker)
+        {
+            return;
+        }
+
+        if (worker.IsRunning)
+        {
+            await worker.StopCommand.ExecuteAsync(null);
+        }
+
+        var index = Workers.IndexOf(worker);
+        worker.Detach();
+        Workers.Remove(worker);
+        if (Workers.Count == 0)
+        {
+            AddWorker();
+        }
+
+        SelectedWorker = Workers[Math.Clamp(index, 0, Workers.Count - 1)];
+        UpdateWorkersSummary();
+    }
+
+    /// <summary>Starts every idle worker; each one then runs on its own (the command does not wait for them).</summary>
+    [RelayCommand]
+    private void StartAll()
+    {
+        foreach (var worker in Workers.Where(w => w.StartCommand.CanExecute(null)).ToArray())
+        {
+            _ = worker.StartCommand.ExecuteAsync(null);
+        }
+
+        SaveWorkers();
+    }
+
+    [RelayCommand]
+    public async Task StopAllAsync()
+    {
+        var stops = Workers.Where(w => w.IsRunning).Select(w => w.StopCommand.ExecuteAsync(null)).ToArray();
+        await Task.WhenAll(stops);
+    }
+
+    /// <summary>Saves the workers (settings, names, auto-start) for the next session.</summary>
+    public void SaveWorkers()
+    {
+        try
+        {
+            _workerStore.Save(Workers.Select(w => new WorkerState { Name = w.Name, AutoStart = w.AutoStart, Job = w.ToPreset() }));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Status = "Could not save the workers: " + ex.Message;
+        }
+    }
+
+    /// <summary>First successful load: bring back the workers of the last session and start the auto-start ones.</summary>
+    private void RestoreWorkers()
+    {
+        if (_workersRestored)
+        {
+            return;
+        }
+
+        _workersRestored = true;
+        var saved = _workerStore.Load();
+        if (saved.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var old in Workers.ToArray())
+        {
+            old.Detach();
+            Workers.Remove(old);
+        }
+
+        foreach (var state in saved)
+        {
+            var worker = new JobViewModel(_runner) { Name = state.Name.Length > 0 ? state.Name : NextWorkerName() };
+            AddWorkerCore(worker);
+            worker.Apply(state.Job);
+            worker.AutoStart = state.AutoStart;
+        }
+
+        SelectedWorker = Workers[0];
+        _ = StartAutoWorkersAsync();
+    }
+
+    private async Task StartAutoWorkersAsync()
+    {
+        // Option editors load asynchronously after a preset is applied: give them a moment.
+        await Task.Delay(1500);
+        foreach (var worker in Workers.Where(w => w.AutoStart && w.StartCommand.CanExecute(null)))
+        {
+            _ = worker.StartCommand.ExecuteAsync(null);
+        }
+    }
 
     public ObservableCollection<ComponentGroupViewModel> Groups { get; } = [];
 
@@ -128,7 +302,12 @@ public partial class MainViewModel : ViewModelBase
 
             _schema = schema;
             ShowSchema(schema);
-            Job.SetSchema(schema);
+            foreach (var worker in Workers)
+            {
+                worker.SetSchema(schema);
+            }
+
+            RestoreWorkers();
             _settingsStore.Save(new AppSettings { FfmpegPath = located.Path });
             Status = $"{schema.Catalog.Components.Count} components " +
                      (schema.FromCache ? "loaded from cache" : "probed") +
