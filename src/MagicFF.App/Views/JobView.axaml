@@ -31,8 +31,16 @@
 
                 <!-- 1. source -->
                 <Border Classes="card">
-                    <StackPanel>
+                    <StackPanel Spacing="8">
                         <TextBlock Classes="step" Text="1 · What do you want to take?" />
+                        <Grid ColumnDefinitions="130,*">
+                            <TextBlock Classes="label" Text="Source" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding SourceKinds}" SelectedItem="{Binding SelectedSourceKind}"
+                                      HorizontalAlignment="Stretch" />
+                        </Grid>
+
+                        <!-- file, URL or stream -->
+                        <StackPanel IsVisible="{Binding IsFileSource}">
                         <Grid ColumnDefinitions="*,Auto,Auto">
                             <TextBox Text="{Binding Input}"
                                      PlaceholderText="File, or URL: https://…/playlist.m3u8, srt://…, rtmp://…, udp://…" />
@@ -70,8 +78,54 @@
                                 </ItemsControl>
                             </StackPanel>
                         </Border>
-                        <CheckBox IsChecked="{Binding ReadAtNativeRate}" Margin="0,6,0,0"
-                                  Content="Play at real-time speed (-re) — needed when sending a file to a live output" />
+                        </StackPanel>
+
+                        <!-- generated test signal -->
+                        <StackPanel Spacing="8" IsVisible="{Binding IsGenerator}">
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Classes="label" Text="Picture" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding VideoGenerators}" SelectedItem="{Binding SelectedVideoGenerator}"
+                                          HorizontalAlignment="Stretch" MaxDropDownHeight="500" />
+                            </Grid>
+                            <StackPanel Spacing="8" IsVisible="{Binding HasVideoGenerator}">
+                                <Grid ColumnDefinitions="130,*,Auto,200">
+                                    <TextBlock Classes="label" Text="Size" IsVisible="{Binding GeneratorHasSize}" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding GeneratorSizes}" SelectedItem="{Binding GeneratorSize}"
+                                              HorizontalAlignment="Stretch" IsVisible="{Binding GeneratorHasSize}" />
+                                    <TextBlock Grid.Column="2" Classes="label" Text="fps" Margin="16,0,8,0" IsVisible="{Binding GeneratorHasRate}" />
+                                    <ComboBox Grid.Column="3" ItemsSource="{Binding GeneratorRates}" SelectedItem="{Binding GeneratorRate}"
+                                              HorizontalAlignment="Stretch" IsVisible="{Binding GeneratorHasRate}" />
+                                </Grid>
+                                <StackPanel Spacing="8" IsVisible="{Binding CanDrawText}">
+                                    <Grid ColumnDefinitions="130,*">
+                                        <TextBlock Classes="label" Text="Caption" />
+                                        <TextBox Grid.Column="1" Text="{Binding Caption}"
+                                                 PlaceholderText="Text over the picture, e.g. STUDIO 1 — LINE-UP (empty = none)" />
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="24" Margin="130,0,0,0">
+                                        <CheckBox IsChecked="{Binding ShowTimecode}" Content="Running timecode" />
+                                        <CheckBox IsChecked="{Binding ShowClock}" Content="Clock (local time)" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <v:OptionEditorView DataContext="{Binding GeneratorVideoOptions}" />
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Classes="label" Text="Sound" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding AudioGenerators}" SelectedItem="{Binding SelectedAudioGenerator}"
+                                          HorizontalAlignment="Stretch" MaxDropDownHeight="500" />
+                            </Grid>
+                            <v:OptionEditorView DataContext="{Binding GeneratorAudioOptions}" />
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="130,200,*">
+                            <TextBlock Classes="label" Text="Stop after" />
+                            <TextBox Grid.Column="1" Text="{Binding Duration}" PlaceholderText="e.g. 30 or 01:00:00" />
+                            <TextBlock Grid.Column="2" Text="empty = until the source ends (a test signal never ends: use ■ Stop)"
+                                       Opacity="0.6" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap" />
+                        </Grid>
+                        <CheckBox IsChecked="{Binding ReadAtNativeRate}"
+                                  Content="Real-time speed (-re) — needed when sending a file or a test signal to a live output" />
                     </StackPanel>
                 </Border>
 

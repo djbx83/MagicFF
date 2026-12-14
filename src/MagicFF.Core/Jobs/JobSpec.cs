@@ -41,6 +41,20 @@ public sealed record JobSpec
 {
     public string Input { get; init; } = string.Empty;
 
+    /// <summary>-f before -i (e.g. "lavfi" for a generated test signal); null lets ffmpeg probe the input.</summary>
+    public string? InputFormat { get; init; }
+
+    /// <summary>Optional second input (input #1), e.g. a generated audio signal.</summary>
+    public string? AudioInput { get; init; }
+
+    public string? AudioInputFormat { get; init; }
+
+    /// <summary>Raw -map specifiers, used when <see cref="Streams"/> is null (e.g. "0:v", "1:a").</summary>
+    public IReadOnlyList<string>? Maps { get; init; }
+
+    /// <summary>-t: stop the output after this duration (seconds or [HH:]MM:SS); null runs until the end.</summary>
+    public string? Duration { get; init; }
+
     /// <summary>
     /// Input stream indexes to use (-map 0:N), in order. Null lets ffmpeg choose (one video, one audio).
     /// </summary>

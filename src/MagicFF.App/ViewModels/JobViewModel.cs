@@ -25,6 +25,7 @@ public sealed partial class JobViewModel : ViewModelBase
     private JobRunner? _runner;
     private CancellationTokenSource? _probeCts;
     private MediaInfo? _media;
+    private TimeSpan? _runDuration;
     private string? _ffprobePath;
     private bool _stopRequested;
     private string _lastErrorLine = string.Empty;
@@ -38,6 +39,11 @@ public sealed partial class JobViewModel : ViewModelBase
         VideoOptions = new OptionEditorViewModel("Video encoder", Rebuild);
         AudioOptions = new OptionEditorViewModel("Audio encoder", Rebuild);
         FormatOptions = new OptionEditorViewModel("Output format", Rebuild);
+        GeneratorVideoOptions = new OptionEditorViewModel("Pattern", Rebuild);
+        GeneratorAudioOptions = new OptionEditorViewModel("Signal", Rebuild);
+        SelectedSourceKind = SourceKinds[0];
+        GeneratorSize = GeneratorSizes.First(r => r.Value == "1920x1080");
+        GeneratorRate = GeneratorRates.First(r => r.Value == "25");
         SelectedDestinationKind = DestinationKinds[0];
         SelectedVideoMode = StreamModes[0];
         SelectedAudioMode = StreamModes[0];
@@ -53,6 +59,7 @@ public sealed partial class JobViewModel : ViewModelBase
         nameof(SelectedResolution), nameof(CustomWidth), nameof(CustomHeight), nameof(SelectedFit),
         nameof(SelectedFrameRate), nameof(CustomFrameRate), nameof(Deinterlace), nameof(VideoBitrate),
         nameof(SelectedSampleRate), nameof(SelectedChannels), nameof(AudioBitrate),
+        nameof(Duration), nameof(GeneratorSize), nameof(GeneratorRate), nameof(Caption), nameof(ShowTimecode), nameof(ShowClock),
     };
 
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
@@ -88,6 +95,92 @@ public sealed partial class JobViewModel : ViewModelBase
     public ObservableCollection<string> Log { get; } = [];
 
     // ---------- source
+
+    public IReadOnlyList<ChoiceItem> SourceKinds { get; } =
+    [
+        new("file", "File, URL or live stream"),
+        new("generator", "Test signal — colour bars, patterns, tone"),
+    ];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsGenerator), nameof(IsFileSource))]
+    public partial ChoiceItem SelectedSourceKind { get; set; }
+
+    public bool IsGenerator => SelectedSourceKind.Value == "generator";
+
+    public bool IsFileSource => !IsGenerator;
+
+    /// <summary>Stop after (seconds or [HH:]MM:SS); empty runs to the end of the source (or forever).</summary>
+    [ObservableProperty]
+    public partial string Duration { get; set; } = string.Empty;
+
+    // Generator: the build's source filters (|->V and |->A in "ffmpeg -filters").
+    private static readonly string[] PreferredVideoGenerators =
+        ["smptehdbars", "smptebars", "pal75bars", "pal100bars", "testsrc2", "testsrc", "colorchart", "colorspectrum",
+         "color", "rgbtestsrc", "yuvtestsrc", "zoneplate", "gradients", "mandelbrot", "life", "qrencodesrc"];
+
+    private static readonly string[] PreferredAudioGenerators = ["sine", "anoisesrc", "anullsrc", "aevalsrc", "flite"];
+
+    // Size, rate and duration have their own controls; hide them (and their aliases) from the option list.
+    private static readonly HashSet<string> GeneratorCommonOptions = new(StringComparer.Ordinal)
+        { "size", "s", "rate", "r", "duration", "d" };
+
+    // Starting values for a broadcast-style line-up: 1 kHz tone at 48 kHz.
+    private static readonly Dictionary<string, IReadOnlyDictionary<string, string>> GeneratorPresets = new(StringComparer.Ordinal)
+    {
+        ["sine"] = new Dictionary<string, string> { ["frequency"] = "1000", ["sample_rate"] = "48000" },
+        ["anoisesrc"] = new Dictionary<string, string> { ["sample_rate"] = "48000" },
+        ["anullsrc"] = new Dictionary<string, string> { ["sample_rate"] = "48000" },
+    };
+
+    private HashSet<string> _videoGeneratorOptions = [];
+
+    public OptionEditorViewModel GeneratorVideoOptions { get; }
+
+    public OptionEditorViewModel GeneratorAudioOptions { get; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<ChoiceItem> VideoGenerators { get; set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVideoGenerator))]
+    public partial ChoiceItem? SelectedVideoGenerator { get; set; }
+
+    public bool HasVideoGenerator => !string.IsNullOrEmpty(SelectedVideoGenerator?.Value);
+
+    [ObservableProperty]
+    public partial IReadOnlyList<ChoiceItem> AudioGenerators { get; set; } = [];
+
+    [ObservableProperty]
+    public partial ChoiceItem? SelectedAudioGenerator { get; set; }
+
+    public IReadOnlyList<ChoiceItem> GeneratorSizes => Resolutions.Where(r => r.Value.Length > 0 && r.Value != CustomValue).ToArray();
+
+    [ObservableProperty]
+    public partial ChoiceItem GeneratorSize { get; set; }
+
+    [ObservableProperty]
+    public partial bool GeneratorHasSize { get; set; }
+
+    public IReadOnlyList<ChoiceItem> GeneratorRates => FrameRates.Where(r => r.Value.Length > 0 && r.Value != CustomValue).ToArray();
+
+    [ObservableProperty]
+    public partial ChoiceItem GeneratorRate { get; set; }
+
+    [ObservableProperty]
+    public partial bool GeneratorHasRate { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanDrawText { get; set; }
+
+    [ObservableProperty]
+    public partial string Caption { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool ShowTimecode { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowClock { get; set; }
 
     [ObservableProperty]
     public partial string Input { get; set; } = string.Empty;
@@ -324,6 +417,14 @@ public sealed partial class JobViewModel : ViewModelBase
         SelectedPixelFormat = PixelFormats[0];
         var filters = components.Where(c => c.Kind == ComponentKind.Filter).Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
         DeinterlaceFilter = new[] { "bwdif", "yadif" }.FirstOrDefault(filters.Contains);
+        CanDrawText = filters.Contains("drawtext");
+        var sources = components.Where(c => c.Kind == ComponentKind.Filter && c.FilterIo is { } io && io.StartsWith("|->", StringComparison.Ordinal))
+            .Where(c => c.Name is not ("buffer" or "abuffer"))
+            .ToArray();
+        VideoGenerators = [new ChoiceItem(string.Empty, "None — audio only"), .. GeneratorChoices(sources.Where(c => c.FilterIo == "|->V"), PreferredVideoGenerators)];
+        AudioGenerators = [new ChoiceItem(string.Empty, "None — no audio"), .. GeneratorChoices(sources.Where(c => c.FilterIo == "|->A"), PreferredAudioGenerators)];
+        SelectedVideoGenerator = VideoGenerators.Skip(1).FirstOrDefault() ?? VideoGenerators[0];
+        SelectedAudioGenerator = AudioGenerators.Skip(1).FirstOrDefault() ?? AudioGenerators[0];
         SelectedVideoEncoder = null;
         SelectedAudioEncoder = null;
         RefreshFormats();
@@ -343,6 +444,18 @@ public sealed partial class JobViewModel : ViewModelBase
     }
 
     partial void OnReadAtNativeRateChanged(bool value) => Rebuild();
+
+    partial void OnSelectedSourceKindChanged(ChoiceItem value)
+    {
+        UpdateNativeRateSuggestion();
+        Rebuild();
+    }
+
+    partial void OnSelectedVideoGeneratorChanged(ChoiceItem? value) =>
+        _ = LoadGeneratorAsync(value?.Value, GeneratorVideoOptions, isVideo: true);
+
+    partial void OnSelectedAudioGeneratorChanged(ChoiceItem? value) =>
+        _ = LoadGeneratorAsync(value?.Value, GeneratorAudioOptions, isVideo: false);
 
     partial void OnSelectedDestinationKindChanged(ChoiceItem value)
     {
@@ -452,7 +565,8 @@ public sealed partial class JobViewModel : ViewModelBase
         AppendLog(CommandPreview);
         ProgressText = "Starting…";
         ProgressPercent = 0;
-        HasKnownDuration = _media?.Duration is not null;
+        _runDuration = PlannedDuration();
+        HasKnownDuration = _runDuration is not null;
         RunStatus = "Running";
         IsRunning = true;
         try
@@ -537,8 +651,14 @@ public sealed partial class JobViewModel : ViewModelBase
 
     private void UpdateNativeRateSuggestion()
     {
+        if (SelectedDestinationKind is null)
+        {
+            return; // still constructing
+        }
+
         // Sending a file (finite duration) live must be paced at real time; live sources pace themselves.
-        ReadAtNativeRate = Kind != DestinationKind.File && _media?.Duration is not null;
+        // Generators run as fast as the CPU allows unless paced too.
+        ReadAtNativeRate = Kind != DestinationKind.File && (IsGenerator || _media?.Duration is not null);
     }
 
     private JobSpec? BuildSpec()
@@ -568,11 +688,39 @@ public sealed partial class JobViewModel : ViewModelBase
                 audioMode = StreamMode.Disabled;
             }
         }
+        string input = Input.Trim().Trim('"');
+        string? inputFormat = null, audioInput = null, audioInputFormat = null;
+        IReadOnlyList<string>? maps = null;
+        if (IsGenerator)
+        {
+            streams = null;
+            copySubtitles = false;
+            var video = VideoGeneratorGraph();
+            var audio = string.IsNullOrEmpty(SelectedAudioGenerator?.Value)
+                ? null
+                : SignalGenerator.Filter(SelectedAudioGenerator.Value, GeneratorAudioOptions.GetValues());
+            videoMode = video is null ? StreamMode.Disabled : videoMode;
+            audioMode = audio is null ? StreamMode.Disabled : audioMode;
+            input = video ?? audio ?? string.Empty;
+            inputFormat = "lavfi";
+            if (video is not null && audio is not null)
+            {
+                audioInput = audio;
+                audioInputFormat = "lavfi";
+                maps = ["0:v", "1:a"];
+            }
+        }
+
         return new JobSpec
         {
             Streams = streams,
             CopySubtitles = copySubtitles,
-            Input = Input.Trim().Trim('"'),
+            Input = input,
+            InputFormat = inputFormat,
+            AudioInput = audioInput,
+            AudioInputFormat = audioInputFormat,
+            Maps = maps,
+            Duration = NullIfEmpty(Duration.Trim()),
             ReadAtNativeRate = ReadAtNativeRate,
             DestinationKind = Kind,
             Target = Target.Trim().Trim('"'),
@@ -628,6 +776,11 @@ public sealed partial class JobViewModel : ViewModelBase
 
     private string? SettingsProblem()
     {
+        if (IsGenerator && !HasVideoGenerator && string.IsNullOrEmpty(SelectedAudioGenerator?.Value))
+        {
+            return "Choose a picture and/or a sound to generate.";
+        }
+
         if (IsCustomResolution)
         {
             foreach (var (text, what) in new[] { (CustomWidth, "width"), (CustomHeight, "height") })
@@ -650,6 +803,114 @@ public sealed partial class JobViewModel : ViewModelBase
         }
 
         return null;
+    }
+
+    private string? VideoGeneratorGraph()
+    {
+        if (SelectedVideoGenerator?.Value is not { Length: > 0 } name)
+        {
+            return null;
+        }
+
+        var options = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (GeneratorHasSize)
+        {
+            options["size"] = GeneratorSize.Value;
+        }
+
+        if (GeneratorHasRate)
+        {
+            options["rate"] = GeneratorRate.Value;
+        }
+
+        foreach (var (key, value) in GeneratorVideoOptions.GetValues())
+        {
+            options[key] = value;
+        }
+
+        var overlay = CanDrawText
+            ? new TextOverlay
+            {
+                Caption = Caption,
+                Timecode = ShowTimecode,
+                Clock = ShowClock,
+                Rate = GeneratorHasRate ? GeneratorRate.Value : "25",
+            }
+            : null;
+        return SignalGenerator.Graph(name, options, overlay);
+    }
+
+    private static IEnumerable<ChoiceItem> GeneratorChoices(IEnumerable<Component> filters, string[] preferred) =>
+        filters
+            .OrderBy(c => Array.IndexOf(preferred, c.Name) is var i && i >= 0 ? i : int.MaxValue)
+            .ThenBy(c => c.Name, StringComparer.Ordinal)
+            .Select(c => new ChoiceItem(c.Name, $"{c.Name} — {c.Description}"));
+
+    private async Task LoadGeneratorAsync(string? name, OptionEditorViewModel editor, bool isVideo)
+    {
+        if (isVideo)
+        {
+            GeneratorHasSize = GeneratorHasRate = false;
+            _videoGeneratorOptions = [];
+        }
+
+        if (string.IsNullOrEmpty(name) || _schema is null)
+        {
+            editor.Clear();
+            Rebuild();
+            return;
+        }
+
+        editor.Clear("Loading options…");
+        try
+        {
+            var schema = _schema;
+            var component = schema.Catalog.Components.First(c => c.Kind == ComponentKind.Filter && c.Name == name);
+            var detail = await Task.Run(() => schema.GetDetailAsync(component));
+            var current = isVideo ? SelectedVideoGenerator?.Value : SelectedAudioGenerator?.Value;
+            if (current != name)
+            {
+                return; // Selection changed meanwhile.
+            }
+
+            if (isVideo)
+            {
+                _videoGeneratorOptions = detail.Options.Select(o => o.Name).ToHashSet(StringComparer.Ordinal);
+                GeneratorHasSize = _videoGeneratorOptions.Contains("size");
+                GeneratorHasRate = _videoGeneratorOptions.Contains("rate");
+            }
+
+            editor.Load(
+                name,
+                detail,
+                outputOnly: false,
+                presets: GeneratorPresets.GetValueOrDefault(name),
+                hidden: GeneratorCommonOptions);
+        }
+        catch (Exception ex)
+        {
+            editor.Clear("Could not read the options: " + ex.Message);
+        }
+
+        Rebuild();
+    }
+
+    private TimeSpan? PlannedDuration()
+    {
+        var text = Duration.Trim();
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds))
+        {
+            return TimeSpan.FromSeconds(seconds);
+        }
+
+        var parts = text.Split(':');
+        if (parts.Length is 2 or 3 && parts.All(p => double.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))
+        {
+            var total = parts.Aggregate(0.0, (acc, p) => acc * 60 + double.Parse(p, CultureInfo.InvariantCulture));
+            return TimeSpan.FromSeconds(total);
+        }
+
+        return IsGenerator ? null : _media?.Duration;
     }
 
     private async Task LoadOptionsAsync(ComponentKind kind, string name, OptionEditorViewModel editor)
@@ -696,6 +957,11 @@ public sealed partial class JobViewModel : ViewModelBase
     private void ScheduleProbe()
     {
         _probeCts?.Cancel();
+        if (IsGenerator)
+        {
+            return;
+        }
+
         if (Input.Trim().Length > 0)
         {
             _ = ProbeCoreAsync(TimeSpan.FromMilliseconds(900));
@@ -807,7 +1073,7 @@ public sealed partial class JobViewModel : ViewModelBase
         }
 
         ProgressText = string.Join("  ·  ", parts);
-        if (_media?.Duration is { TotalSeconds: > 0 } duration && p.OutTime is { } done)
+        if (_runDuration is { TotalSeconds: > 0 } duration && p.OutTime is { } done)
         {
             ProgressPercent = Math.Clamp(done.TotalSeconds / duration.TotalSeconds * 100, 0, 100);
         }

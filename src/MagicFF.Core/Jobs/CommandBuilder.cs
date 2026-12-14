@@ -39,6 +39,12 @@ public static class CommandBuilder
             return "Choose an audio encoder.";
         }
 
+        if (job.Duration is { } duration && !System.Text.RegularExpressions.Regex.IsMatch(
+                duration.Trim(), @"^(\d+(\.\d+)?|(\d+:)?\d{1,2}:\d{1,2}(\.\d+)?)$"))
+        {
+            return "Duration: seconds (e.g. 30) or [hours:]minutes:seconds (e.g. 01:30, 1:00:00).";
+        }
+
         if (job.Streams is { Count: 0 })
         {
             return "Select at least one stream of the source.";
@@ -66,18 +72,17 @@ public static class CommandBuilder
     {
         var args = new List<string> { "-hide_banner", "-y" };
 
-        if (job.ReadAtNativeRate)
+        AddInput(args, job.Input, job.InputFormat, job.ReadAtNativeRate);
+        if (!string.IsNullOrWhiteSpace(job.AudioInput))
         {
-            args.Add("-re");
+            AddInput(args, job.AudioInput, job.AudioInputFormat, job.ReadAtNativeRate);
         }
 
-        args.Add("-i");
-        args.Add(job.Input.Trim());
-
-        foreach (var index in job.Streams ?? [])
+        var maps = job.Streams?.Select(i => "0:" + i.ToString(CultureInfo.InvariantCulture)) ?? job.Maps ?? [];
+        foreach (var map in maps)
         {
             args.Add("-map");
-            args.Add($"0:{index.ToString(CultureInfo.InvariantCulture)}");
+            args.Add(map);
         }
 
         AddStream(args, 'v', job.VideoMode, job.VideoEncoder, job.VideoOptions);
@@ -115,6 +120,7 @@ public static class CommandBuilder
         }
 
         AddOptions(args, job.FormatOptions, specifier: null);
+        AddValue(args, "-t", job.Duration);
         args.Add(job.Target.Trim());
         return args;
     }
@@ -175,6 +181,18 @@ public static class CommandBuilder
         }
 
         return string.Join(',', chain);
+    }
+
+    private static void AddInput(List<string> args, string input, string? format, bool nativeRate)
+    {
+        if (nativeRate)
+        {
+            args.Add("-re");
+        }
+
+        AddValue(args, "-f", format);
+        args.Add("-i");
+        args.Add(input.Trim());
     }
 
     private static void AddValue(List<string> args, string name, string? value)

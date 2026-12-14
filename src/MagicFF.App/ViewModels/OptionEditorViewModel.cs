@@ -89,6 +89,19 @@ public sealed partial class OptionFieldViewModel : ObservableObject
 
     public bool IsSet => Value.Length > 0;
 
+    /// <summary>Pre-fills a value (a choice when it matches one, else the text).</summary>
+    public void SetValue(string value)
+    {
+        if (IsChoice)
+        {
+            SelectedChoice = Choices.FirstOrDefault(c => c.Value == value) ?? SelectedChoice;
+        }
+        else
+        {
+            Text = value;
+        }
+    }
+
     partial void OnSelectedChoiceChanged(ChoiceItem? value) => _changed();
 
     partial void OnTextChanged(string value) => _changed();
@@ -134,14 +147,39 @@ public sealed partial class OptionEditorViewModel : ObservableObject
         _changed();
     }
 
-    public void Load(string componentName, ComponentDetail detail)
+    /// <param name="outputOnly">Keep only output-side options ('E' flag): true for encoders and muxers, false for filters.</param>
+    /// <param name="presets">Values to pre-fill, by option name.</param>
+    public void Load(
+        string componentName,
+        ComponentDetail detail,
+        bool outputOnly = true,
+        IReadOnlyDictionary<string, string>? presets = null,
+        IReadOnlySet<string>? hidden = null)
     {
         _loading = true;
-        _all = detail.Options
-            .Where(o => o.Flags.Contains('E') || o.Flags.Count == 0) // output-side options only
+        var options = detail.Options
+            .Where(o => !outputOnly || o.Flags.Contains('E') || o.Flags.Count == 0)
+            .Where(o => hidden is null || !hidden.Contains(o.Name))
             .GroupBy(o => o.Name)
-            .Select(g => new OptionFieldViewModel(g.First(), OnFieldChanged))
-            .ToArray();
+            .Select(g => g.First());
+        if (!outputOnly)
+        {
+            // Filters list short aliases next to the full name (size/s, rate/r): same type and text. Keep the longest name.
+            options = options
+                .GroupBy(o => (o.RawType, o.Description, Constants: string.Join(',', o.Constants.Select(c => c.Name))))
+                .Select(g => g.Key.Description.Length == 0 ? g : g.OrderByDescending(o => o.Name.Length).Take(1))
+                .SelectMany(g => g);
+        }
+
+        _all = options.Select(o => new OptionFieldViewModel(o, OnFieldChanged)).ToArray();
+        foreach (var field in _all)
+        {
+            if (presets is not null && presets.TryGetValue(field.Name, out var preset))
+            {
+                field.SetValue(preset);
+            }
+        }
+
         _loading = false;
         IsAvailable = _all.Count > 0;
         Message = _all.Count == 0 ? $"{componentName} has no options." : string.Empty;
