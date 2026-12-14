@@ -1,0 +1,20 @@
+[in#0 @ 0000024d824d0a40] "NDI Webcam Video 1" (video)
+[in#0 @ 0000024d824d0a40]   Alternative name "@device_pnp_\\?\root#media#0001#{65e8773d-8f56-11d0-a3b9-00a0c9223196}\vidsource0"
+[in#0 @ 0000024d824d0a40] "NDI Webcam Video 2" (video)
+[in#0 @ 0000024d824d0a40]   Alternative name "@device_pnp_\\?\root#media#0001#{65e8773d-8f56-11d0-a3b9-00a0c9223196}\vidsource1"
+[in#0 @ 0000024d824d0a40] "NDI Webcam Video 3" (video)
+[in#0 @ 0000024d824d0a40]   Alternative name "@device_pnp_\\?\root#media#0001#{65e8773d-8f56-11d0-a3b9-00a0c9223196}\vidsource2"
+[in#0 @ 0000024d824d0a40] "NDI Webcam Video 4" (video)
+[in#0 @ 0000024d824d0a40]   Alternative name "@device_pnp_\\?\root#media#0001#{65e8773d-8f56-11d0-a3b9-00a0c9223196}\vidsource3"
+[in#0 @ 0000024d824d0a40] "Integrated Camera" (video)
+[in#0 @ 0000024d824d0a40]   Alternative name "@device_pnp_\\?\usb#vid_5986&pid_11ac&mi_00#6&2b531407&1&0000#{65e8773d-8f56-11d0-a3b9-00a0c9223196}\global"
+[in#0 @ 0000024d824d0a40] "Microphone Array (Tecnologia Intel® Smart Sound per microfoni digitali)" (audio)
+[in#0 @ 0000024d824d0a40]   Alternative name "@device_cm_{33D9A762-90C8-11D0-BD43-00A0C911CE86}\wave_{A63CAC21-6DB4-4850-A515-5D5ECD3005EF}"
+[in#0 @ 0000024d824d0a40] "Webcam 1 (NDI Webcam Audio)" (audio)
+[in#0 @ 0000024d824d0a40]   Alternative name "@device_cm_{33D9A762-90C8-11D0-BD43-00A0C911CE86}\wave_{063B5CB4-49F3-4804-A7F1-63360B0E672F}"
+[in#0 @ 0000024d824d0a40] "Webcam 4 (NDI Webcam Audio)" (audio)
+[in#0 @ 0000024d824d0a40]   Alternative name "@device_cm_{33D9A762-90C8-11D0-BD43-00A0C911CE86}\wave_{298FEED2-C778-40D5-802F-4CA75536420C}"
+[in#0 @ 0000024d824d0a40] "Webcam 2 (NDI Webcam Audio)" (audio)
+[in#0 @ 0000024d824d0a40]   Alternative name "@device_cm_{33D9A762-90C8-11D0-BD43-00A0C911CE86}\wave_{7C64D7B5-8F65-4DEE-AA8C-0AFA35CA5098}"
+[in#0 @ 0000024d824d0a40] "Webcam 3 (NDI Webcam Audio)" (audio)
+[in#0 @ 0000024d824d0a40]   Alternative name "@device_cm_{33D9A762-90C8-11D0-BD43-00A0C911CE86}\wave_{BFFCC92C-4338-4964-A3B1-89E4DD2EA756}"

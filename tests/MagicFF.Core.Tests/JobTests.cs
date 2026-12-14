@@ -214,6 +214,8 @@ public sealed class ProgressParserTests
         Assert.Equal(49.87, report.Fps);
         Assert.Equal(TimeSpan.FromSeconds(10), report.OutTime);
         Assert.Equal("1.99x", report.Speed);
+        Assert.Equal(0, report.DuplicatedFrames);
+        Assert.Equal(0, report.DroppedFrames);
         Assert.False(report.Ended);
 
         var end = parser.Feed("out_time_us=N/A") ?? parser.Feed("progress=end");

@@ -18,6 +18,12 @@ public sealed record JobProgress
     public string Speed { get; init; } = string.Empty;
 
     public bool Ended { get; init; }
+
+    /// <summary>Frames repeated to keep the output rate (the input is late).</summary>
+    public long? DuplicatedFrames { get; init; }
+
+    /// <summary>Frames dropped to keep the output rate (the input is ahead, or encoding is too slow).</summary>
+    public long? DroppedFrames { get; init; }
 }
 
 /// <summary>Parses the key=value blocks written by "-progress pipe:1".</summary>
@@ -52,6 +58,8 @@ public sealed class ProgressParser
             Bitrate = Get("bitrate"),
             Speed = Get("speed"),
             Ended = value == "end",
+            DuplicatedFrames = long.TryParse(Get("dup_frames"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var dup) ? dup : null,
+            DroppedFrames = long.TryParse(Get("drop_frames"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var drop) ? drop : null,
         };
         _values.Clear();
         return report;
@@ -75,6 +83,12 @@ public sealed class JobRunner
 
     public bool IsRunning => _process is { HasExited: false };
 
+    /// <summary>Give ffmpeg its own console window (needed by console display outputs such as caca).</summary>
+    public bool ShowWindow { get; init; }
+
+    /// <summary>Whether Windows power throttling was turned off for the running ffmpeg.</summary>
+    public bool ThrottlingDisabled { get; private set; }
+
     public async Task<int> RunAsync(string ffmpegPath, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default)
     {
         if (_process is not null)
@@ -90,7 +104,8 @@ public sealed class JobRunner
             RedirectStandardError = true,
             StandardOutputEncoding = Utf8,
             StandardErrorEncoding = Utf8,
-            CreateNoWindow = true,
+            // Display outputs (libcaca on Windows draws into the console of ffmpeg) need a window of their own.
+            CreateNoWindow = !ShowWindow,
         };
 
         // Progress goes to stdout as key=value lines; the periodic stats line is not needed.
@@ -104,6 +119,7 @@ public sealed class JobRunner
 
         using var process = new Process { StartInfo = startInfo };
         process.Start();
+        ThrottlingDisabled = ProcessTuning.DisableThrottling(process);
         _process = process;
         try
         {

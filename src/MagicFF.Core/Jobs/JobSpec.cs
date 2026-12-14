@@ -49,6 +49,12 @@ public sealed record JobSpec
 
     public string? AudioInputFormat { get; init; }
 
+    /// <summary>Extra options placed before the first "-i" (e.g. gdigrab -framerate).</summary>
+    public IReadOnlyList<string> InputOptions { get; init; } = [];
+
+    /// <summary>Extra options placed before the second "-i" (e.g. dshow buffer size).</summary>
+    public IReadOnlyList<string> AudioInputOptions { get; init; } = [];
+
     /// <summary>Raw -map specifiers, used when <see cref="Streams"/> is null (e.g. "0:v", "1:a").</summary>
     public IReadOnlyList<string>? Maps { get; init; }
 

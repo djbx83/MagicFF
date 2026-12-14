@@ -123,3 +123,49 @@ public sealed class LiveSignalGeneratorTests(ITestOutputHelper output)
         }
     }
 }
+
+public sealed class ScreenCaptureTests
+{
+    [Fact]
+    public void ParseDshowDevices_RealListing()
+    {
+        var devices = ScreenCapture.ParseDshowDevices(Fixture.Read("dshow_devices.txt"));
+
+        Assert.Contains(devices, d => d.Type == "video" && d.Name == "Integrated Camera");
+        var mic = Assert.Single(devices, d => d.Name.StartsWith("Microphone Array", StringComparison.Ordinal));
+        Assert.Equal("audio", mic.Type);
+        Assert.StartsWith("@device_cm_", mic.AlternativeName, StringComparison.Ordinal);
+        Assert.Equal(5, devices.Count(d => d.Type == "audio"));
+    }
+
+    [Fact]
+    public void GfxCapture_WindowAndMonitor()
+    {
+        Assert.Equal(
+            "gfxcapture=hwnd=133602:max_framerate=30:capture_cursor=1,hwdownload,format=bgra",
+            ScreenCapture.GfxCaptureGraph(133602, null, "30", cursor: true));
+        Assert.Equal(
+            "gfxcapture=monitor_idx=1:max_framerate=60:capture_cursor=0,hwdownload,format=bgra",
+            ScreenCapture.GfxCaptureGraph(null, 1, "60", cursor: false));
+    }
+
+    [Fact]
+    public void CaptureJob_WithMicrophone()
+    {
+        var job = new JobSpec
+        {
+            Input = "gfxcapture=monitor_idx=0:max_framerate=30:capture_cursor=1,hwdownload,format=bgra", InputFormat = "lavfi",
+            AudioInput = "audio=Microphone Array", AudioInputFormat = "dshow", AudioInputOptions = new[] { "-audio_buffer_size", "50" },
+            Maps = new[] { "0:v", "1:a" }, Target = "out.mkv",
+        };
+        Assert.Equal(
+            new[]
+            {
+                "-hide_banner", "-y",
+                "-f", "lavfi", "-i", "gfxcapture=monitor_idx=0:max_framerate=30:capture_cursor=1,hwdownload,format=bgra",
+                "-f", "dshow", "-audio_buffer_size", "50", "-i", "audio=Microphone Array",
+                "-map", "0:v", "-map", "1:a", "out.mkv",
+            },
+            CommandBuilder.Build(job));
+    }
+}

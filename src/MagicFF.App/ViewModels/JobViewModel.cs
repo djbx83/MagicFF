@@ -21,6 +21,8 @@ public sealed partial class JobViewModel : ViewModelBase
     private const int MaxLogLines = 2000;
     private readonly FfmpegLocator _locator;
     private readonly MediaProber _mediaProber;
+    private readonly ProcessRunner _processRunner;
+    private readonly Services.PresetStore _presets = new();
     private FfmpegSchema? _schema;
     private JobRunner? _runner;
     private CancellationTokenSource? _probeCts;
@@ -36,6 +38,7 @@ public sealed partial class JobViewModel : ViewModelBase
     {
         _locator = new FfmpegLocator(processRunner);
         _mediaProber = new MediaProber(processRunner);
+        _processRunner = processRunner;
         VideoOptions = new OptionEditorViewModel("Video encoder", Rebuild);
         AudioOptions = new OptionEditorViewModel("Audio encoder", Rebuild);
         FormatOptions = new OptionEditorViewModel("Output format", Rebuild);
@@ -44,6 +47,10 @@ public sealed partial class JobViewModel : ViewModelBase
         SelectedSourceKind = SourceKinds[0];
         GeneratorSize = GeneratorSizes.First(r => r.Value == "1920x1080");
         GeneratorRate = GeneratorRates.First(r => r.Value == "25");
+        SelectedCaptureMode = CaptureModes[0];
+        CaptureRate = GeneratorRates.First(r => r.Value == "30");
+        SelectedCaptureAudio = CaptureAudioDevices[0];
+        ReloadPresetNames();
         SelectedDestinationKind = DestinationKinds[0];
         SelectedVideoMode = StreamModes[0];
         SelectedAudioMode = StreamModes[0];
@@ -59,6 +66,8 @@ public sealed partial class JobViewModel : ViewModelBase
         nameof(SelectedResolution), nameof(CustomWidth), nameof(CustomHeight), nameof(SelectedFit),
         nameof(SelectedFrameRate), nameof(CustomFrameRate), nameof(Deinterlace), nameof(VideoBitrate),
         nameof(SelectedSampleRate), nameof(SelectedChannels), nameof(AudioBitrate),
+        nameof(SelectedCaptureMode), nameof(SelectedMonitor), nameof(SelectedWindow), nameof(CaptureRate),
+        nameof(CaptureCursor), nameof(SelectedCaptureAudio),
         nameof(Duration), nameof(GeneratorSize), nameof(GeneratorRate), nameof(Caption), nameof(ShowTimecode), nameof(ShowClock),
     };
 
@@ -73,17 +82,17 @@ public sealed partial class JobViewModel : ViewModelBase
 
     public IReadOnlyList<ChoiceItem> DestinationKinds { get; } =
     [
-        new(nameof(DestinationKind.File), "File"),
-        new(nameof(DestinationKind.Network), "Network stream (SRT, RTMP, UDP, RTP…)"),
-        new(nameof(DestinationKind.Device), "Live output device (NDI, DeckLink…)"),
+        new(nameof(DestinationKind.File), "File", "MP4, MKV, MOV, TS…"),
+        new(nameof(DestinationKind.Network), "Network stream", "SRT, RTMP, UDP, RTP"),
+        new(nameof(DestinationKind.Device), "Live output", "NDI, DeckLink, window"),
     ];
 
     public IReadOnlyList<ChoiceItem> StreamModes { get; } =
     [
-        new(nameof(StreamMode.Auto), "Automatic (format default)"),
-        new(nameof(StreamMode.Copy), "Copy, no re-encoding"),
-        new(nameof(StreamMode.Encode), "Re-encode with…"),
-        new(nameof(StreamMode.Disabled), "Remove"),
+        new(nameof(StreamMode.Auto), "Automatic", "format default"),
+        new(nameof(StreamMode.Copy), "Copy", "no re-encoding"),
+        new(nameof(StreamMode.Encode), "Re-encode", "choose encoder"),
+        new(nameof(StreamMode.Disabled), "Off", "leave it out"),
     ];
 
     public OptionEditorViewModel VideoOptions { get; }
@@ -96,19 +105,108 @@ public sealed partial class JobViewModel : ViewModelBase
 
     // ---------- source
 
-    public IReadOnlyList<ChoiceItem> SourceKinds { get; } =
+    private static readonly ChoiceItem FileSource = new("file", "File or URL", "files, HLS, SRT, RTMP, NDI");
+    private static readonly ChoiceItem CaptureSource = new("capture", "Screen or window", "capture a monitor or an app");
+    private static readonly ChoiceItem GeneratorSource = new("generator", "Test signal", "bars, patterns, tone");
+
+    /// <summary>Screen capture is offered only when the build can do it (gfxcapture or gdigrab).</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<ChoiceItem> SourceKinds { get; set; } = [FileSource, GeneratorSource];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsGenerator), nameof(IsFileSource), nameof(IsCapture), nameof(CanPace))]
+    public partial ChoiceItem SelectedSourceKind { get; set; }
+
+    public bool IsGenerator => SelectedSourceKind.Value == GeneratorSource.Value;
+
+    public bool IsCapture => SelectedSourceKind.Value == CaptureSource.Value;
+
+    public bool IsFileSource => SelectedSourceKind.Value == FileSource.Value;
+
+    /// <summary>-re makes no sense for a live capture.</summary>
+    public bool CanPace => !IsCapture;
+
+    // ---------- screen / window capture
+
+    private bool _hasGfxCapture;
+    private bool _hasGdiGrab;
+
+    public IReadOnlyList<ChoiceItem> CaptureModes { get; } =
     [
-        new("file", "File, URL or live stream"),
-        new("generator", "Test signal — colour bars, patterns, tone"),
+        new("screen", "Whole screen", "one monitor"),
+        new("window", "One window", "an application"),
     ];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGenerator), nameof(IsFileSource))]
-    public partial ChoiceItem SelectedSourceKind { get; set; }
+    [NotifyPropertyChangedFor(nameof(IsWindowCapture))]
+    public partial ChoiceItem SelectedCaptureMode { get; set; }
 
-    public bool IsGenerator => SelectedSourceKind.Value == "generator";
+    public bool IsWindowCapture => SelectedCaptureMode.Value == "window";
 
-    public bool IsFileSource => !IsGenerator;
+    [ObservableProperty]
+    public partial IReadOnlyList<ChoiceItem> Monitors { get; set; } = [];
+
+    [ObservableProperty]
+    public partial ChoiceItem? SelectedMonitor { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<ChoiceItem> Windows { get; set; } = [];
+
+    [ObservableProperty]
+    public partial ChoiceItem? SelectedWindow { get; set; }
+
+    [ObservableProperty]
+    public partial ChoiceItem CaptureRate { get; set; }
+
+    [ObservableProperty]
+    public partial bool CaptureCursor { get; set; } = true;
+
+    [ObservableProperty]
+    public partial IReadOnlyList<ChoiceItem> CaptureAudioDevices { get; set; } = [new(string.Empty, "No sound")];
+
+    [ObservableProperty]
+    public partial ChoiceItem? SelectedCaptureAudio { get; set; }
+
+    [RelayCommand]
+    private void RefreshWindows()
+    {
+        var current = SelectedWindow?.Label;
+        Windows = Services.WindowEnumerator.ListWindows()
+            .Select(w => new ChoiceItem(
+                w.Handle.ToString(CultureInfo.InvariantCulture), w.Title, w.ProcessName.Length > 0 ? w.ProcessName + ".exe" : string.Empty))
+            .ToArray();
+        SelectedWindow = Windows.FirstOrDefault(w => w.Label == current) ?? Windows.FirstOrDefault();
+        var monitor = SelectedMonitor?.Value;
+        Monitors = Services.WindowEnumerator.ListMonitors()
+            .Select(m => new ChoiceItem(
+                m.Index.ToString(CultureInfo.InvariantCulture),
+                $"Screen {m.Index + 1} — {m.Width} × {m.Height}" + (m.IsPrimary ? "  (main)" : string.Empty)))
+            .ToArray();
+        SelectedMonitor = Monitors.FirstOrDefault(m => m.Value == monitor) ?? Monitors.FirstOrDefault();
+    }
+
+    private async Task LoadCaptureDevicesAsync(FfmpegSchema schema, bool hasDshow)
+    {
+        if (!hasDshow)
+        {
+            return;
+        }
+
+        try
+        {
+            var devices = await Task.Run(() => ScreenCapture.ListDshowDevicesAsync(_processRunner, schema.FfmpegPath));
+            CaptureAudioDevices =
+            [
+                new ChoiceItem(string.Empty, "No sound"),
+                .. devices.Where(d => d.Type == "audio").Select(d => new ChoiceItem(d.Name, d.Name, "DirectShow")),
+            ];
+            SelectedCaptureAudio = CaptureAudioDevices[0];
+        }
+        catch (Exception)
+        {
+            // No device list: capture still works without sound.
+        }
+    }
 
     /// <summary>Stop after (seconds or [HH:]MM:SS); empty runs to the end of the source (or forever).</summary>
     [ObservableProperty]
@@ -372,6 +470,12 @@ public sealed partial class JobViewModel : ViewModelBase
     public partial string CommandPreview { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial bool ShowCommand { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowLog { get; set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProblem))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     public partial string Problem { get; set; } = "Load an ffmpeg build first.";
@@ -418,6 +522,14 @@ public sealed partial class JobViewModel : ViewModelBase
         var filters = components.Where(c => c.Kind == ComponentKind.Filter).Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
         DeinterlaceFilter = new[] { "bwdif", "yadif" }.FirstOrDefault(filters.Contains);
         CanDrawText = filters.Contains("drawtext");
+        var inputDevices = components.Where(c => c.Kind == ComponentKind.Demuxer).Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
+        _hasGfxCapture = OperatingSystem.IsWindows() && filters.Contains("gfxcapture");
+        _hasGdiGrab = OperatingSystem.IsWindows() && inputDevices.Contains("gdigrab");
+        var kind = SelectedSourceKind;
+        SourceKinds = _hasGfxCapture || _hasGdiGrab ? [FileSource, CaptureSource, GeneratorSource] : [FileSource, GeneratorSource];
+        SelectedSourceKind = SourceKinds.FirstOrDefault(k => k.Value == kind.Value) ?? SourceKinds[0];
+        RefreshWindows();
+        _ = LoadCaptureDevicesAsync(schema, OperatingSystem.IsWindows() && inputDevices.Contains("dshow"));
         var sources = components.Where(c => c.Kind == ComponentKind.Filter && c.FilterIo is { } io && io.StartsWith("|->", StringComparison.Ordinal))
             .Where(c => c.Name is not ("buffer" or "abuffer"))
             .ToArray();
@@ -447,6 +559,11 @@ public sealed partial class JobViewModel : ViewModelBase
 
     partial void OnSelectedSourceKindChanged(ChoiceItem value)
     {
+        if (IsCapture)
+        {
+            RefreshWindows();
+        }
+
         UpdateNativeRateSuggestion();
         Rebuild();
     }
@@ -555,7 +672,8 @@ public sealed partial class JobViewModel : ViewModelBase
         }
 
         var args = CommandBuilder.Build(spec);
-        var runner = new JobRunner();
+        // libcaca draws into the console of ffmpeg: give it one. Every other output runs hidden.
+        var runner = new JobRunner { ShowWindow = spec.Format == "caca" };
         runner.Progress += p => Dispatcher.UIThread.Post(() => ShowProgress(p));
         runner.LogLine += line => Dispatcher.UIThread.Post(() => AppendLog(line));
         _runner = runner;
@@ -658,7 +776,7 @@ public sealed partial class JobViewModel : ViewModelBase
 
         // Sending a file (finite duration) live must be paced at real time; live sources pace themselves.
         // Generators run as fast as the CPU allows unless paced too.
-        ReadAtNativeRate = Kind != DestinationKind.File && (IsGenerator || _media?.Duration is not null);
+        ReadAtNativeRate = !IsCapture && Kind != DestinationKind.File && (IsGenerator || _media?.Duration is not null);
     }
 
     private JobSpec? BuildSpec()
@@ -691,7 +809,43 @@ public sealed partial class JobViewModel : ViewModelBase
         string input = Input.Trim().Trim('"');
         string? inputFormat = null, audioInput = null, audioInputFormat = null;
         IReadOnlyList<string>? maps = null;
-        if (IsGenerator)
+        IReadOnlyList<string> inputOptions = [];
+        if (IsCapture)
+        {
+            streams = null;
+            copySubtitles = false;
+            long? hwnd = IsWindowCapture && long.TryParse(SelectedWindow?.Value, out var h) ? h : null;
+            int? monitor = !IsWindowCapture && int.TryParse(SelectedMonitor?.Value, out var m) ? m : null;
+            if (_hasGfxCapture)
+            {
+                input = ScreenCapture.GfxCaptureGraph(hwnd, monitor, CaptureRate.Value, CaptureCursor);
+                inputFormat = "lavfi";
+            }
+            else
+            {
+                var grab = ScreenCapture.GdiGrab(IsWindowCapture ? SelectedWindow?.Label : null, CaptureRate.Value, CaptureCursor);
+                input = grab.Input;
+                inputFormat = "gdigrab";
+                inputOptions = grab.InputOptions;
+            }
+
+            if (IsWindowCapture && SelectedWindow is null)
+            {
+                input = string.Empty;
+            }
+
+            if (SelectedCaptureAudio?.Value is { Length: > 0 } device)
+            {
+                audioInput = "audio=" + device;
+                audioInputFormat = "dshow";
+                maps = ["0:v", "1:a"];
+            }
+            else
+            {
+                audioMode = StreamMode.Disabled;
+            }
+        }
+        else if (IsGenerator)
         {
             streams = null;
             copySubtitles = false;
@@ -719,6 +873,7 @@ public sealed partial class JobViewModel : ViewModelBase
             InputFormat = inputFormat,
             AudioInput = audioInput,
             AudioInputFormat = audioInputFormat,
+            InputOptions = inputOptions,
             Maps = maps,
             Duration = NullIfEmpty(Duration.Trim()),
             ReadAtNativeRate = ReadAtNativeRate,
@@ -776,6 +931,11 @@ public sealed partial class JobViewModel : ViewModelBase
 
     private string? SettingsProblem()
     {
+        if (IsCapture && IsWindowCapture && SelectedWindow is null)
+        {
+            return "Choose the window to capture (press Refresh if it is not in the list).";
+        }
+
         if (IsGenerator && !HasVideoGenerator && string.IsNullOrEmpty(SelectedAudioGenerator?.Value))
         {
             return "Choose a picture and/or a sound to generate.";
@@ -1070,6 +1230,11 @@ public sealed partial class JobViewModel : ViewModelBase
         if (p.Frame is { } frame)
         {
             parts.Add($"frame {frame}");
+        }
+
+        if (p.DuplicatedFrames is > 0 || p.DroppedFrames is > 0)
+        {
+            parts.Add($"duplicated {p.DuplicatedFrames ?? 0} · dropped {p.DroppedFrames ?? 0}");
         }
 
         ProgressText = string.Join("  ·  ", parts);

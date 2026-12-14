@@ -50,6 +50,10 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial string BuildconfText { get; set; } = string.Empty;
 
+    /// <summary>Short build label for the header, e.g. "ffmpeg N-129943-ge31778ac9c-20261212".</summary>
+    [ObservableProperty]
+    public partial string FfmpegShort { get; set; } = "ffmpeg not loaded";
+
     [ObservableProperty]
     public partial string FilterText { get; set; } = string.Empty;
 
@@ -145,6 +149,7 @@ public partial class MainViewModel : ViewModelBase
     {
         var catalog = schema.Catalog;
         VersionText = $"{catalog.Version.FirstLine}   —   {schema.FfmpegPath}";
+        FfmpegShort = $"ffmpeg {catalog.Version.Version}";
         BuildconfText = string.Join(
             Environment.NewLine,
             new[] { "built with " + catalog.Version.BuiltWith, string.Empty }

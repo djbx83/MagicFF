@@ -6,9 +6,11 @@ using MagicFF.Core.Model;
 
 namespace MagicFF.App.ViewModels;
 
-/// <summary>An item of a combo box: the value sent to ffmpeg and the text shown.</summary>
-public sealed record ChoiceItem(string Value, string Label)
+/// <summary>An item of a combo box or segmented selector: the value, the text shown and an optional hint line.</summary>
+public sealed record ChoiceItem(string Value, string Label, string Hint = "")
 {
+    public bool HasHint => Hint.Length > 0;
+
     public override string ToString() => Label;
 }
 
@@ -172,6 +174,13 @@ public sealed partial class OptionEditorViewModel : ObservableObject
         }
 
         _all = options.Select(o => new OptionFieldViewModel(o, OnFieldChanged)).ToArray();
+        if (_pendingComponent == componentName)
+        {
+            presets = _pending;
+            _pendingComponent = null;
+            _pending = null;
+        }
+
         foreach (var field in _all)
         {
             if (presets is not null && presets.TryGetValue(field.Name, out var preset))
@@ -187,6 +196,38 @@ public sealed partial class OptionEditorViewModel : ObservableObject
         UpdateHeader(componentName);
         _changed();
     }
+
+    /// <summary>
+    /// Values to show for <paramref name="componentName"/> (e.g. from a preset): applied now when that component
+    /// is loaded, otherwise when it gets loaded. Options not listed go back to their default.
+    /// </summary>
+    public void SetPending(string? componentName, IReadOnlyDictionary<string, string>? values)
+    {
+        if (string.IsNullOrEmpty(componentName))
+        {
+            return;
+        }
+
+        values ??= new Dictionary<string, string>();
+        if (_componentName == componentName && _all.Count > 0)
+        {
+            _loading = true;
+            foreach (var field in _all)
+            {
+                field.SetValue(values.TryGetValue(field.Name, out var v) ? v : string.Empty);
+            }
+
+            _loading = false;
+            OnFieldChanged();
+            return;
+        }
+
+        _pendingComponent = componentName;
+        _pending = values;
+    }
+
+    private string? _pendingComponent;
+    private IReadOnlyDictionary<string, string>? _pending;
 
     public IReadOnlyDictionary<string, string> GetValues() =>
         _all.Where(f => f.IsSet).ToDictionary(f => f.Name, f => f.Value, StringComparer.Ordinal);

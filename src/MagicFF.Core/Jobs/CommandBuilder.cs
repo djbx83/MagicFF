@@ -72,10 +72,10 @@ public static class CommandBuilder
     {
         var args = new List<string> { "-hide_banner", "-y" };
 
-        AddInput(args, job.Input, job.InputFormat, job.ReadAtNativeRate);
+        AddInput(args, job.Input, job.InputFormat, job.ReadAtNativeRate, job.InputOptions);
         if (!string.IsNullOrWhiteSpace(job.AudioInput))
         {
-            AddInput(args, job.AudioInput, job.AudioInputFormat, job.ReadAtNativeRate);
+            AddInput(args, job.AudioInput, job.AudioInputFormat, job.ReadAtNativeRate, job.AudioInputOptions);
         }
 
         var maps = job.Streams?.Select(i => "0:" + i.ToString(CultureInfo.InvariantCulture)) ?? job.Maps ?? [];
@@ -183,7 +183,7 @@ public static class CommandBuilder
         return string.Join(',', chain);
     }
 
-    private static void AddInput(List<string> args, string input, string? format, bool nativeRate)
+    private static void AddInput(List<string> args, string input, string? format, bool nativeRate, IReadOnlyList<string> options)
     {
         if (nativeRate)
         {
@@ -191,6 +191,7 @@ public static class CommandBuilder
         }
 
         AddValue(args, "-f", format);
+        args.AddRange(options);
         args.Add("-i");
         args.Add(input.Trim());
     }
