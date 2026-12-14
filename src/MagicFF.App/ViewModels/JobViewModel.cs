@@ -551,6 +551,13 @@ public sealed partial class JobViewModel : ViewModelBase
 
     partial void OnInputChanged(string value)
     {
+        if (!_applyingPreset)
+        {
+            // A new source by hand: the preset's track choice no longer applies.
+            _pendingStreams = null;
+            _pendingNativeRate = null;
+        }
+
         Rebuild();
         ScheduleProbe();
     }
@@ -1123,12 +1130,21 @@ public sealed partial class JobViewModel : ViewModelBase
             _media = media;
             SourceInfo = $"{media.FormatLongName} ({media.FormatName}) · " +
                          (media.Duration is { } d ? $"duration {d:hh\\:mm\\:ss}" : "live / unknown duration");
-            var suggested = media.SuggestedStreams().Select(s => s.Index).ToHashSet();
+            var chosen = _pendingStreams ?? media.SuggestedStreams().Select(s => s.Index).ToHashSet();
+            _pendingStreams = null;
             SourceStreams = media.Streams
-                .Select(s => new StreamChoiceViewModel(s, suggested.Contains(s.Index), Rebuild))
+                .Select(s => new StreamChoiceViewModel(s, chosen.Contains(s.Index), Rebuild))
                 .ToArray();
             Rebuild();
-            UpdateNativeRateSuggestion();
+            if (_pendingNativeRate is { } nativeRate)
+            {
+                ReadAtNativeRate = nativeRate;
+                _pendingNativeRate = null;
+            }
+            else
+            {
+                UpdateNativeRateSuggestion();
+            }
         }
         catch (OperationCanceledException)
         {

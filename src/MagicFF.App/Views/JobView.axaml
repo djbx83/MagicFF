@@ -62,7 +62,8 @@
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <ComboBox ItemsSource="{Binding PresetNames}" SelectedItem="{Binding SelectedPreset}" Width="200"
                                           ItemTemplate="{x:Null}" SelectionBoxItemTemplate="{x:Null}" PlaceholderText="Load a preset…" />
-                                <TextBox Text="{Binding NewPresetName}" Width="170" PlaceholderText="Save as…" />
+                                <TextBox Text="{Binding NewPresetName}" Width="170" PlaceholderText="Preset name"
+                                         ToolTip.Tip="Save stores every setting of this worker under this name; Delete removes the preset with this name." />
                                 <Button Content="Save" Command="{Binding SavePresetCommand}" />
                                 <Button Content="Delete" Command="{Binding DeletePresetCommand}" />
                             </StackPanel>

@@ -4,6 +4,7 @@
     <Project Path="src/MagicFF.Core/MagicFF.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/MagicFF.App.Tests/MagicFF.App.Tests.csproj" />
     <Project Path="tests/MagicFF.Core.Tests/MagicFF.Core.Tests.csproj" />
   </Folder>
 </Solution>

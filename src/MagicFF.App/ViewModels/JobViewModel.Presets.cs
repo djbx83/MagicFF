@@ -12,19 +12,26 @@ public sealed partial class JobViewModel
 {
     private bool _applyingPreset;
 
+    // From a preset, waiting for the analysis of the source.
+    private HashSet<int>? _pendingStreams;
+    private bool? _pendingNativeRate;
+
     /// <summary>Stop listening to shared events when the worker is removed.</summary>
     public void Detach() => PresetsChanged -= OnPresetsChanged;
 
     [ObservableProperty]
     public partial IReadOnlyList<string> PresetNames { get; set; } = [];
 
-    /// <summary>Choosing a preset applies it.</summary>
+    /// <summary>
+    /// The drop-down is an action, not a state: choosing a name loads that preset, then the drop-down goes back
+    /// to empty, so the same preset can be loaded again after changing something.
+    /// </summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(DeletePresetCommand))]
     public partial string? SelectedPreset { get; set; }
 
+    /// <summary>Name used by Save and Delete; set to the last preset loaded or saved.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SavePresetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SavePresetCommand), nameof(DeletePresetCommand))]
     public partial string NewPresetName { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -37,16 +44,30 @@ public sealed partial class JobViewModel
             return;
         }
 
-        if (_presets.Load(value) is { } preset)
+        LoadPreset(value);
+
+        // Clear the choice once the ComboBox has finished its own selection change.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            Apply(preset);
-            NewPresetName = value;
-            PresetMessage = $"Preset “{value}” loaded.";
-        }
-        else
+            _applyingPreset = true;
+            SelectedPreset = null;
+            _applyingPreset = false;
+        });
+    }
+
+    /// <summary>Applies the preset called <paramref name="name"/>.</summary>
+    public bool LoadPreset(string name)
+    {
+        if (_presets.Load(name) is not { } preset)
         {
-            PresetMessage = $"Preset “{value}” cannot be read.";
+            PresetMessage = $"Preset “{name}” cannot be read.";
+            return false;
         }
+
+        Apply(preset);
+        NewPresetName = name;
+        PresetMessage = $"Preset “{name}” loaded at {DateTime.Now:HH:mm:ss}.";
+        return true;
     }
 
     private bool CanSavePreset() => NewPresetName.Trim().Length > 0;
@@ -57,10 +78,12 @@ public sealed partial class JobViewModel
         var name = NewPresetName.Trim();
         try
         {
+            var replaced = PresetNames.Contains(name);
             _presets.Save(name, ToPreset());
-            ReloadPresetNames(select: name);
             PresetsChanged?.Invoke();
-            PresetMessage = $"Preset “{name}” saved.";
+            PresetMessage = replaced
+                ? $"Preset “{name}” updated at {DateTime.Now:HH:mm:ss}."
+                : $"Preset “{name}” saved. Load it in any worker from the list.";
         }
         catch (Exception ex)
         {
@@ -68,18 +91,13 @@ public sealed partial class JobViewModel
         }
     }
 
-    private bool CanDeletePreset() => SelectedPreset is not null;
+    private bool CanDeletePreset() => PresetNames.Contains(NewPresetName.Trim());
 
     [RelayCommand(CanExecute = nameof(CanDeletePreset))]
     private void DeletePreset()
     {
-        if (SelectedPreset is not { } name)
-        {
-            return;
-        }
-
+        var name = NewPresetName.Trim();
         _presets.Delete(name);
-        ReloadPresetNames();
         PresetsChanged?.Invoke();
         PresetMessage = $"Preset “{name}” deleted.";
     }
@@ -87,14 +105,15 @@ public sealed partial class JobViewModel
     /// <summary>Raised when any worker saves or deletes a preset, so every worker lists the same names.</summary>
     private static event Action? PresetsChanged;
 
-    private void OnPresetsChanged() => ReloadPresetNames(select: SelectedPreset);
+    private void OnPresetsChanged() => ReloadPresetNames();
 
-    private void ReloadPresetNames(string? select = null)
+    private void ReloadPresetNames()
     {
         _applyingPreset = true;
         PresetNames = _presets.List();
-        SelectedPreset = select is not null && PresetNames.Contains(select) ? select : null;
+        SelectedPreset = null;
         _applyingPreset = false;
+        DeletePresetCommand.NotifyCanExecuteChanged();
     }
 
     public JobPreset ToPreset() => new()
@@ -103,6 +122,7 @@ public sealed partial class JobViewModel
         Input = Input,
         Duration = Duration,
         ReadAtNativeRate = ReadAtNativeRate,
+        Streams = SourceStreams.Count > 0 ? SourceStreams.Where(s => s.IsSelected).Select(s => s.Stream.Index).ToList() : _pendingStreams?.ToList(),
         VideoGenerator = SelectedVideoGenerator?.Value ?? string.Empty,
         VideoGeneratorOptions = new(GeneratorVideoOptions.GetValues()),
         AudioGenerator = SelectedAudioGenerator?.Value ?? string.Empty,
@@ -209,6 +229,10 @@ public sealed partial class JobViewModel
 
             // Last: changing source or destination re-suggests it.
             ReadAtNativeRate = p.ReadAtNativeRate;
+
+            // The analysis of a file source finishes later: it must keep these instead of suggesting its own.
+            _pendingStreams = p.Streams?.ToHashSet();
+            _pendingNativeRate = SelectedSourceKind.Value == "file" && Input.Trim().Length > 0 ? p.ReadAtNativeRate : null;
         }
         finally
         {

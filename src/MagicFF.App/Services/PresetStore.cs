@@ -19,6 +19,9 @@ public sealed record JobPreset
 
     public bool ReadAtNativeRate { get; init; }
 
+    /// <summary>Indexes of the source tracks to take; null = the suggested ones.</summary>
+    public List<int>? Streams { get; init; }
+
     public string VideoGenerator { get; init; } = string.Empty;
 
     public Dictionary<string, string> VideoGeneratorOptions { get; init; } = [];
