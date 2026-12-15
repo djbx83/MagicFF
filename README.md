@@ -1,57 +1,134 @@
-# MagicFF
+<p align="center">
+  <img src="src/MagicFF.App/Assets/magicff-256.png" width="112" alt="MagicFF icon">
+</p>
 
-Cross-platform desktop front-end for ffmpeg (C# / .NET 10 / Avalonia 12).
-The UI has no hand-written option lists: it reads the schema (components and options)
-from whichever ffmpeg binary the user picks, by running it and parsing its output.
+<h1 align="center">MagicFF</h1>
 
-## Milestone 1 — build explorer
+<p align="center">
+  <b>ffmpeg, made simple.</b><br>
+  A desktop control room for ffmpeg: take a source, send it somewhere, keep it running.
+</p>
 
-- choose the ffmpeg binary (configured path → PATH → application folder), show version and buildconf;
-- tree of every component of the build, grouped by kind, with a text filter;
-- for the selected component: capabilities and an options table
-  (section, name, type, flags, range, default, description, constants).
+<p align="center">
+  <a href="https://github.com/djbx83/MagicFF/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/djbx83/MagicFF?label=release"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue"></a>
+  <img alt="Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-lightgrey">
+</p>
 
-## Job — take something, send it somewhere
+<p align="center">
+  <img src="docs/images/dashboard.png" width="860" alt="MagicFF dashboard with a running worker">
+</p>
 
-The **Job** tab is the main screen, four steps top to bottom:
+---
 
-1. **Source**: a file or any URL ffmpeg can read (HLS, SRT, RTMP, UDP…). It is analysed with ffprobe and its streams are listed.
-2. **Destination**: file, network stream or live output device (NDI, DeckLink…). The formats offered are the muxers of the loaded build; for URLs the format is suggested from the scheme (rtmp → flv, srt/udp → mpegts…).
-3. **Video** / 4. **Audio**: automatic, copy, re-encode (encoders and their options come from the build) or remove.
+> [!IMPORTANT]
+> **MagicFF does not include ffmpeg.** It is a front-end: you supply the ffmpeg binary yourself, either an
+> **official build** or **one you compile yourself**. See [Getting ffmpeg](#getting-ffmpeg).
 
-The exact command is shown live and can be copied; **Start** runs it with progress and log, **Stop** ends it cleanly.
+## What it does
 
-Example, HLS to NDI: paste the `.m3u8` URL, choose *Live output device*, keep `libndi_newtek`, type the NDI source name, Start.
-The pixel format `uyvy422` that NDI needs is pre-selected.
+MagicFF runs ffmpeg for you as **workers**: each one takes a source, sends it to a destination and stays
+under watch while it runs. No command lines to remember, and nothing to give up: the exact command is always
+one click away.
 
-## Layout
+- **Sources**: files and any address ffmpeg can read (HLS, SRT, RTMP, UDP, NDI…), a screen or a single
+  window, or a test signal (bars, patterns, tone).
+- **Destinations**: files, network streams, live output devices (NDI, DeckLink…).
+- **Picture and sound**: keep, copy, re-encode or drop, with the encoders of *your* build.
+- **Live dashboard**: preview, fps and speed measured second by second, bitrate, dropped and duplicated
+  frames. A frozen output shows as 0 fps right away.
+- **Watchdog**: a worker that fails or stalls is restarted on its own.
+- **Priority**: live outputs run above normal priority, so a busy PC does not make them stutter.
+- **Presets**: save a worker's settings and reuse them.
 
-| Path | Content |
-|---|---|
-| `src/MagicFF.Core` | UI-free library: `Model/` and `Introspection/` (locator, process runner, prober, parsers, cache) |
-| `src/MagicFF.App` | Avalonia MVVM app (CommunityToolkit.Mvvm) |
-| `tests/MagicFF.Core.Tests` | xUnit tests on real ffmpeg output in `Fixtures/` |
-| `tools/capture-fixtures.ps1` | regenerates the fixtures from an ffmpeg binary |
+<p align="center">
+  <img src="docs/images/new-worker.png" width="420" alt="New worker: choose the source">
+  &nbsp;
+  <img src="docs/images/worker.png" width="420" alt="A worker's page">
+</p>
 
-Cache: `LocalApplicationData/MagicFF/cache/v1/<key>/` where key = SHA-256(binary) + version line.
-Settings: `LocalApplicationData/MagicFF/settings.json`.
+### It adapts to your ffmpeg
 
-## Commands (PowerShell)
+MagicFF has **no hand-written option lists**. When you choose an ffmpeg binary, MagicFF runs it, reads what it
+can do (formats, devices, encoders, filters and every option of each) and builds its menus from that.
+A different build gives different choices: if your ffmpeg has NDI or a hardware encoder, MagicFF offers it.
+If it doesn't, MagicFF won't show it. *Settings → What this ffmpeg can do* lists everything your build
+contains.
+
+## Getting ffmpeg
+
+ffmpeg is a separate program, with its own authors and licenses. MagicFF neither bundles it nor links to its
+libraries: it only starts the `ffmpeg` and `ffprobe` executables you point it to. Pick one of two ways.
+
+**1. An official build.** Download a ready-made build linked from
+[ffmpeg.org/download](https://ffmpeg.org/download.html). For Windows, these are the builds of
+[gyan.dev](https://www.gyan.dev/ffmpeg/builds/) and [BtbN](https://github.com/BtbN/FFmpeg-Builds/releases).
+Any static or shared build works.
+
+**2. A build of your own.** Compile ffmpeg yourself when you need components that official builds can't
+include. Some components, such as NDI or other *non-free* libraries, may not be redistributed at all: a build
+that contains them is for your own use only.
+
+Then tell MagicFF where it is. It looks in this order:
+
+1. the path set in **Settings → ffmpeg**;
+2. the folders in `PATH`;
+3. the MagicFF folder itself.
+
+Keep `ffprobe` next to `ffmpeg`: MagicFF uses it to analyse sources. Without it you can still start workers,
+but sources aren't described before they run.
+
+## Install
+
+1. Download `MagicFF-x.y.z-win-x64.zip` from the [latest release](https://github.com/djbx83/MagicFF/releases/latest).
+2. Unzip it anywhere and run `MagicFF.exe`. Nothing else is needed: .NET is included.
+3. Point it to your ffmpeg (see above).
+
+> [!NOTE]
+> The executable is not Authenticode-signed yet, so Windows SmartScreen may warn about an unrecognised app
+> (*More info → Run anyway*). Each release carries a GitHub build attestation, which proves it was built from
+> this repository by its release workflow:
+>
+> ```powershell
+> gh attestation verify MagicFF.exe -R djbx83/MagicFF
+> ```
+
+Settings, presets and the cache of what each ffmpeg build can do are stored in `%LOCALAPPDATA%\MagicFF`.
+
+## Build from source
+
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```powershell
 dotnet build MagicFF.slnx
-dotnet test MagicFF.slnx
 dotnet run --project src/MagicFF.App
 
-# Regenerate fixtures from a given ffmpeg
-./tools/capture-fixtures.ps1 -Ffmpeg "C:\path\to\ffmpeg.exe"
+# Tests: most run on ffmpeg output recorded in tests/MagicFF.Core.Tests/Fixtures.
+dotnet test MagicFF.slnx
 
-# Also parse every component help of a real build (about 30 s)
+# Also run the tests that start a real ffmpeg (encoding, watchdog, timing).
 $env:MAGICFF_FFMPEG = "C:\path\to\ffmpeg.exe"; dotnet test MagicFF.slnx; Remove-Item Env:MAGICFF_FFMPEG
+
+# Record the fixtures again from a given build.
+./tools/capture-fixtures.ps1 -Ffmpeg "C:\path\to\ffmpeg.exe"
 ```
+
+| Path | Content |
+|---|---|
+| `src/MagicFF.Core` | Library with no UI: reads a build's capabilities, builds commands, runs and watches ffmpeg |
+| `src/MagicFF.App` | Avalonia 12 desktop app (MVVM, CommunityToolkit.Mvvm) |
+| `tests/` | xUnit tests: core logic on real ffmpeg output, UI through Avalonia headless |
+| `tools/` | Fixture capture, icon generator |
+
+Releases are built by GitHub Actions for every version tag `vX.Y.Z`.
 
 ## License
 
-Copyright (C) 2026 Fabrizio Borelli.
+Copyright © 2026 FBLab.it – Fabrizio Borelli · [www.fblab.it](https://www.fblab.it)
 
-MagicFF is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE).
+MagicFF is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
+later version. See [LICENSE](LICENSE).
+
+FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project. MagicFF is an independent project,
+not affiliated with or endorsed by FFmpeg.
