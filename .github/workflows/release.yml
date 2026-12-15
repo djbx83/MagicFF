@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: write # create the release and upload the zip
+  id-token: write # let the attestation prove which workflow run built the files
+  attestations: write # store the attestation
 
 jobs:
   release:
@@ -40,6 +42,15 @@ jobs:
           Remove-Item publish/*.pdb # native debug symbols of the graphics libraries: ~100 MB nobody needs
           Copy-Item LICENSE publish/
           Compress-Archive publish/* "MagicFF-$env:VERSION-win-x64.zip"
+
+      # Build provenance (Sigstore, signed with this workflow's GitHub identity): anyone can check that the
+      # executable and the zip were built here, from this tag, with `gh attestation verify <file> -R djbx83/MagicFF`.
+      # It is not an Authenticode signature: Windows SmartScreen does not read it.
+      - uses: actions/attest@v4
+        with:
+          subject-path: |
+            publish/MagicFF.exe
+            MagicFF-${{ env.VERSION }}-win-x64.zip
 
       - uses: softprops/action-gh-release@v3
         with:
