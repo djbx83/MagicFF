@@ -123,6 +123,7 @@
                                             <StackPanel>
                                                 <TextBlock Classes="metric-label" Text="FPS" />
                                                 <TextBlock Classes="metric-hero" Text="{Binding MetricFps}" />
+                                                <TextBlock Classes="hint" FontSize="11" Text="{Binding MetricFpsAverage}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="1">
                                                 <TextBlock Classes="metric-label" Text="SPEED" />

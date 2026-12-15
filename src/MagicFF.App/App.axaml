@@ -19,6 +19,13 @@
         <StreamGeometry x:Key="Icon.Screen">F1 M2,4 H22 V17 H2 Z M4,6 V15 H20 V6 Z M8,19 H16 V21 H8 Z</StreamGeometry>
         <StreamGeometry x:Key="Icon.Bars">M2,4 H5 V20 H2 Z M6,4 H9 V20 H6 Z M10,4 H13 V20 H10 Z M14,4 H17 V20 H14 Z M18,4 H22 V20 H18 Z</StreamGeometry>
         <StreamGeometry x:Key="Icon.Network">F1 M12,2 A10,10 0 1 1 12,22 A10,10 0 1 1 12,2 Z M12,4 A8,8 0 1 0 12,20 A8,8 0 1 0 12,4 Z M11,3 H13 V21 H11 Z M3,11 H21 V13 H3 Z</StreamGeometry>
+        <StreamGeometry x:Key="Icon.In">M11,3 H13 V11.2 L16,8.2 L17.4,9.6 L12,15 L6.6,9.6 L8,8.2 L11,11.2 Z M4,15 H6 V19 H18 V15 H20 V21 H4 Z</StreamGeometry>
+        <StreamGeometry x:Key="Icon.Out">M11,15 H13 V6.8 L16,9.8 L17.4,8.4 L12,3 L6.6,8.4 L8,9.8 L11,6.8 Z M4,15 H6 V19 H18 V15 H20 V21 H4 Z</StreamGeometry>
+        <StreamGeometry x:Key="Icon.Picture">F1 M3,4 H21 V20 H3 Z M5,6 V18 H19 V6 Z M6,17 L10,11 L13,15 L15,12.5 L18,17 Z M15.5,7.5 A1.5,1.5 0 1 1 15.5,10.5 A1.5,1.5 0 1 1 15.5,7.5 Z</StreamGeometry>
+        <StreamGeometry x:Key="Icon.Sound">M3,9 H7 L12,5 V19 L7,15 H3 Z M14,9 H16 V15 H14 Z M18,6 H20 V18 H18 Z</StreamGeometry>
+        <StreamGeometry x:Key="Icon.Shield">F1 M12,2 L20,5 V11 C20,16 16.5,20 12,22 C7.5,20 4,16 4,11 V5 Z M12,4.2 L6,6.4 V11 C6,14.8 8.6,18 12,19.8 C15.4,18 18,14.8 18,11 V6.4 Z</StreamGeometry>
+        <StreamGeometry x:Key="Icon.Terminal">F1 M2,4 H22 V20 H2 Z M4,6 V18 H20 V6 Z M6,8.5 L7.4,7.1 L11.3,11 L7.4,14.9 L6,13.5 L8.5,11 Z M12,14 H18 V16 H12 Z</StreamGeometry>
+        <StreamGeometry x:Key="Icon.Preset">F1 M6,2 H18 V22 L12,17.5 L6,22 Z M8,4 V18 L12,15 L16,18 V4 Z</StreamGeometry>
         <StreamGeometry x:Key="Icon.Live">F1 M12,2 A10,10 0 1 1 12,22 A10,10 0 1 1 12,2 Z M12,4 A8,8 0 1 0 12,20 A8,8 0 1 0 12,4 Z M12,8 A4,4 0 1 1 12,16 A4,4 0 1 1 12,8 Z</StreamGeometry>
 
         <!-- combo items: label only -->
@@ -112,6 +119,19 @@
         <Style Selector="ListBox.workers ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ControlFillColorTertiaryBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <!-- the icon of a foldable section of the worker page -->
+        <Style Selector="Border.fold-icon">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.fold-icon PathIcon">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
         </Style>
         <!-- big choice tiles (wizard) -->
         <Style Selector="Button.tile">

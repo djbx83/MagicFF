@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MagicFF.App.Services;
@@ -172,6 +173,7 @@ public class UiTests
         await SettleAsync(5000);
         Assert.Equal("Running", worker.State);
         Assert.NotEqual("—", worker.MetricFps);
+        Assert.StartsWith("avg ", worker.MetricFpsAverage, StringComparison.Ordinal);
         Assert.NotEmpty(worker.FpsPoints);
         Assert.Equal(1, vm.RunningCount);
 
@@ -228,17 +230,22 @@ public class UiTests
         vm.OpenWorkerCommand.Execute(worker);
         await SettleAsync(500);
 
-        ComboBox Combo() => window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.PlaceholderText == "Load a preset…");
-        Assert.Contains("ui-capture", Combo().Items.Cast<object>().Select(o => o.ToString()));
+        // The presets live in the panel of the presets button.
+        var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PresetsButton");
+        var flyout = Assert.IsType<Flyout>(button.Flyout);
+        flyout.ShowAt(button);
+        await SettleAsync(500);
+        ListBox List() => ((Control)flyout.Content!).GetLogicalDescendants().OfType<ListBox>().Single(l => l.Name == "PresetList");
+        Assert.Contains("ui-capture", List().Items.Cast<object>().Select(o => o.ToString()));
 
-        Combo().SelectedItem = "ui-capture";
+        List().SelectedItem = "ui-capture";
         await SettleAsync(1500);
         Shot(window, "5-preset-loaded");
         Assert.Equal("capture", worker.SelectedSourceKind.Value);
         Assert.Equal(@"C:\temp\screen.mkv", worker.Target);
-        Assert.Null(Combo().SelectedItem); // back to "Load a preset…"
+        Assert.Null(List().SelectedItem); // ready to load again
 
-        Combo().SelectedItem = "ui-bars";
+        List().SelectedItem = "ui-bars";
         await SettleAsync(1500);
         Assert.Equal("generator", worker.SelectedSourceKind.Value);
         Assert.Equal("udp://127.0.0.1:1234", worker.Target);
@@ -247,7 +254,7 @@ public class UiTests
 
         // The same preset again after a change: loaded again.
         worker.Target = "udp://127.0.0.1:9999";
-        Combo().SelectedItem = "ui-bars";
+        List().SelectedItem = "ui-bars";
         await SettleAsync(1000);
         Assert.Equal("udp://127.0.0.1:1234", worker.Target);
         window.Close();

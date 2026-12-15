@@ -15,11 +15,18 @@ public sealed partial class JobViewModel
     private const double SparkWidth = 240;
     private const double SparkHeight = 36;
     private readonly Queue<double> _fpsHistory = new();
+    private readonly Queue<(DateTime At, long Frame)> _frameSamples = new();
+    private DateTime _lastProgressAt;
     private DateTime? _runningSince;
     private string _runningCommand = string.Empty;
 
+    /// <summary>Frames per second over the last second: a freeze shows at once (ffmpeg's own figure is an average since the start).</summary>
     [ObservableProperty]
     public partial string MetricFps { get; set; } = "—";
+
+    /// <summary>ffmpeg's average since the start of this run.</summary>
+    [ObservableProperty]
+    public partial string MetricFpsAverage { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string MetricSpeed { get; set; } = "—";
@@ -89,6 +96,14 @@ public sealed partial class JobViewModel
     public void Tick()
     {
         Uptime = _runningSince is { } since && IsRunning ? FormatSpan(DateTime.UtcNow - since) : "—";
+
+        // ffmpeg reports twice a second while it works: silence for two seconds means nothing is coming out.
+        if (IsRunning && _frameSamples.Count > 0 && (DateTime.UtcNow - _lastProgressAt).TotalSeconds > 2)
+        {
+            MetricFps = "0";
+            AddToHistory(0);
+        }
+
         RefreshPreview();
     }
 
@@ -105,6 +120,8 @@ public sealed partial class JobViewModel
         _runningSince = null;
         HasPendingChanges = false;
         MetricFps = MetricSpeed = MetricBitrate = "—";
+        MetricFpsAverage = string.Empty;
+        _frameSamples.Clear();
         FpsPoints = [];
         FpsRange = string.Empty;
         ClearPreview();
@@ -116,11 +133,14 @@ public sealed partial class JobViewModel
         // A restart starts a new ffmpeg: its counters begin again.
         _runningSince ??= DateTime.UtcNow;
         _fpsHistory.Clear();
+        _frameSamples.Clear();
     }
 
     private void ResetMetrics()
     {
         _fpsHistory.Clear();
+        _frameSamples.Clear();
+        MetricFpsAverage = string.Empty;
         _runningSince = null;
         MetricFps = MetricSpeed = MetricBitrate = MetricTime = MetricFrames = MetricDrops = "—";
         HasDrops = false;
@@ -130,18 +150,17 @@ public sealed partial class JobViewModel
 
     private void UpdateMetrics(JobProgress p)
     {
-        // ffmpeg reports 0 fps until it has a frame rate to show: keep those out of the chart.
-        if (p.Fps is { } fps && fps > 0)
+        _lastProgressAt = DateTime.UtcNow;
+        if (p.Frame is { } frames && RecentFps(frames) is { } fps)
         {
             MetricFps = fps.ToString("0.#", CultureInfo.InvariantCulture);
-            _fpsHistory.Enqueue(fps);
-            while (_fpsHistory.Count > HistoryLength)
-            {
-                _fpsHistory.Dequeue();
-            }
-
-            UpdateSparkline();
+            AddToHistory(fps);
         }
+
+        // ffmpeg reports 0 until it has a rate to show.
+        MetricFpsAverage = p.Fps is { } average && average > 0
+            ? "avg " + average.ToString("0.#", CultureInfo.InvariantCulture)
+            : string.Empty;
 
         MetricSpeed = p.Speed is { Length: > 0 } speed && speed != "N/A" ? speed.Trim() : "—";
         MetricBitrate = p.Bitrate is { Length: > 0 } rate && rate != "N/A" ? rate.Replace("kbits/s", " kbit/s", StringComparison.Ordinal).Trim() : "—";
@@ -151,6 +170,47 @@ public sealed partial class JobViewModel
         var drop = p.DroppedFrames ?? 0;
         MetricDrops = $"{dup.ToString("N0", CultureInfo.CurrentCulture)} / {drop.ToString("N0", CultureInfo.CurrentCulture)}";
         HasDrops = dup > 0 || drop > 0;
+    }
+
+    /// <summary>
+    /// Frames counted over the last second or so, from the frame numbers of the reports and the time they arrived.
+    /// Null until there is a second of reports, or before the first frame (ffmpeg is still opening its input).
+    /// </summary>
+    private double? RecentFps(long frame)
+    {
+        var now = DateTime.UtcNow;
+        if (_frameSamples.Count > 0 && frame < _frameSamples.Last().Frame)
+        {
+            _frameSamples.Clear(); // a new ffmpeg (restart) counts from zero
+        }
+
+        if (frame == 0)
+        {
+            return null;
+        }
+
+        _frameSamples.Enqueue((now, frame));
+
+        // Keep the newest report that is at least a second old, and everything after it.
+        while (_frameSamples.Count > 1 && (now - _frameSamples.ElementAt(1).At).TotalSeconds >= 1)
+        {
+            _frameSamples.Dequeue();
+        }
+
+        var (at, first) = _frameSamples.Peek();
+        var span = (now - at).TotalSeconds;
+        return span < 0.9 ? null : Math.Max(0, (frame - first) / span);
+    }
+
+    private void AddToHistory(double fps)
+    {
+        _fpsHistory.Enqueue(fps);
+        while (_fpsHistory.Count > HistoryLength)
+        {
+            _fpsHistory.Dequeue();
+        }
+
+        UpdateSparkline();
     }
 
     private void UpdateSparkline()
