@@ -2,12 +2,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MagicFF.App.ViewModels"
         xmlns:v="using:MagicFF.App.Views"
+        xmlns:s="using:MagicFF.App.Services"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="900"
         x:Class="MagicFF.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Icon="/Assets/avalonia-logo.ico"
+        Icon="/Assets/magicff.ico"
         Width="1440" Height="940" MinWidth="1000" MinHeight="640"
         Title="MagicFF">
 
@@ -26,15 +27,8 @@
                 <Border DockPanel.Dock="Top" Padding="16,16,16,14"
                         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Border Width="38" Height="38" CornerRadius="9" VerticalAlignment="Center">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                                    <GradientStop Offset="0" Color="#4CC2FF" />
-                                    <GradientStop Offset="1" Color="#2F6FEB" />
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <PathIcon Data="{StaticResource Icon.Play}" Foreground="White" Width="16" Height="16" Margin="2,0,0,0" />
-                        </Border>
+                        <Image Source="/Assets/magicff-256.png" Width="40" Height="40" VerticalAlignment="Center"
+                               RenderOptions.BitmapInterpolationMode="HighQuality" />
                         <StackPanel VerticalAlignment="Center" Spacing="0">
                             <TextBlock Text="MagicFF" FontSize="19" FontWeight="Bold" />
                             <TextBlock Text="ffmpeg, made simple" Classes="hint" FontSize="12" />
@@ -55,6 +49,7 @@
                             <TextBlock Text="Settings" />
                         </StackPanel>
                     </Button>
+                    <TextBlock Text="{x:Static s:AppInfo.Footer}" Classes="hint" FontSize="11" Margin="12,2,0,0" />
                 </StackPanel>
 
                 <DockPanel Margin="10,12,10,8">

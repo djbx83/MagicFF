@@ -4,6 +4,10 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Authors>Fabrizio Borelli</Authors>
+    <Company>FBLab.it</Company>
+    <Product>MagicFF</Product>
+    <Copyright>© 2026 FBLab.it – Fabrizio Borelli</Copyright>
+    <Version>0.1.0</Version>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
   </PropertyGroup>
 </Project>
