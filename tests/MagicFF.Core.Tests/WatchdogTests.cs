@@ -290,3 +290,43 @@ public sealed class PreviewPacingTests(ITestOutputHelper output)
         }
     }
 }
+
+public sealed class PriorityTests
+{
+    private static readonly string? Ffmpeg = Environment.GetEnvironmentVariable("MAGICFF_FFMPEG");
+
+    [Fact]
+    public async Task Priority_is_set_at_start_and_can_change_while_running()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        string[] endless = ["-hide_banner", "-re", "-f", "lavfi", "-i", "testsrc2=rate=25", "-f", "null", "-"];
+        var runner = new JobRunner();
+        runner.ChangePriority(ProcessPriorityClass.AboveNormal);
+        var started = new TaskCompletionSource();
+        runner.Progress += _ => started.TrySetResult();
+        var run = runner.RunAsync(Ffmpeg, endless);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            using (var ffmpeg = Process.GetProcessById(runner.ProcessId!.Value))
+            {
+                Assert.Equal(ProcessPriorityClass.AboveNormal, ffmpeg.PriorityClass);
+            }
+
+            runner.ChangePriority(ProcessPriorityClass.Normal);
+            using (var ffmpeg = Process.GetProcessById(runner.ProcessId!.Value))
+            {
+                Assert.Equal(ProcessPriorityClass.Normal, ffmpeg.PriorityClass);
+            }
+        }
+        finally
+        {
+            runner.Kill();
+            await run.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+    }
+}

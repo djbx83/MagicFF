@@ -15,7 +15,7 @@ public sealed partial class JobViewModel
     private const double SparkWidth = 240;
     private const double SparkHeight = 36;
     private readonly Queue<double> _fpsHistory = new();
-    private readonly Queue<(DateTime At, long Frame)> _frameSamples = new();
+    private readonly Queue<(DateTime At, long Frame, TimeSpan? OutTime)> _frameSamples = new();
     private DateTime _lastProgressAt;
     private DateTime? _runningSince;
     private string _runningCommand = string.Empty;
@@ -101,6 +101,7 @@ public sealed partial class JobViewModel
         if (IsRunning && _frameSamples.Count > 0 && (DateTime.UtcNow - _lastProgressAt).TotalSeconds > 2)
         {
             MetricFps = "0";
+            MetricSpeed = "0.00x";
             AddToHistory(0);
         }
 
@@ -151,10 +152,12 @@ public sealed partial class JobViewModel
     private void UpdateMetrics(JobProgress p)
     {
         _lastProgressAt = DateTime.UtcNow;
-        if (p.Frame is { } frames && RecentFps(frames) is { } fps)
+        double? recentSpeed = null;
+        if (p.Frame is { } frames && RecentRates(frames, p.OutTime) is var (fps, speed))
         {
             MetricFps = fps.ToString("0.#", CultureInfo.InvariantCulture);
             AddToHistory(fps);
+            recentSpeed = speed;
         }
 
         // ffmpeg reports 0 until it has a rate to show.
@@ -162,7 +165,10 @@ public sealed partial class JobViewModel
             ? "avg " + average.ToString("0.#", CultureInfo.InvariantCulture)
             : string.Empty;
 
-        MetricSpeed = p.Speed is { Length: > 0 } speed && speed != "N/A" ? speed.Trim() : "—";
+        // Like the fps, the speed over the last second; ffmpeg's own figure is an average since the start.
+        MetricSpeed = recentSpeed is { } recent
+            ? recent.ToString(recent >= 10 ? "0.#" : "0.00", CultureInfo.InvariantCulture) + "x"
+            : p.Speed is { Length: > 0 } speedText && speedText != "N/A" ? speedText.Trim() : "—";
         MetricBitrate = p.Bitrate is { Length: > 0 } rate && rate != "N/A" ? rate.Replace("kbits/s", " kbit/s", StringComparison.Ordinal).Trim() : "—";
         MetricTime = p.OutTime is { } t ? FormatSpan(t) : "—";
         MetricFrames = p.Frame is { } frame ? frame.ToString("N0", CultureInfo.CurrentCulture) : "—";
@@ -173,10 +179,11 @@ public sealed partial class JobViewModel
     }
 
     /// <summary>
-    /// Frames counted over the last second or so, from the frame numbers of the reports and the time they arrived.
-    /// Null until there is a second of reports, or before the first frame (ffmpeg is still opening its input).
+    /// Frames per second and speed (seconds of output per second) over the last second or so, from the frame numbers
+    /// and output times of the reports and the time they arrived. Null until there is a second of reports, or before
+    /// the first frame (ffmpeg is still opening its input); the speed is null when ffmpeg gives no output time.
     /// </summary>
-    private double? RecentFps(long frame)
+    private (double Fps, double? Speed)? RecentRates(long frame, TimeSpan? outTime)
     {
         var now = DateTime.UtcNow;
         if (_frameSamples.Count > 0 && frame < _frameSamples.Last().Frame)
@@ -189,7 +196,7 @@ public sealed partial class JobViewModel
             return null;
         }
 
-        _frameSamples.Enqueue((now, frame));
+        _frameSamples.Enqueue((now, frame, outTime));
 
         // Keep the newest report that is at least a second old, and everything after it.
         while (_frameSamples.Count > 1 && (now - _frameSamples.ElementAt(1).At).TotalSeconds >= 1)
@@ -197,9 +204,15 @@ public sealed partial class JobViewModel
             _frameSamples.Dequeue();
         }
 
-        var (at, first) = _frameSamples.Peek();
+        var (at, first, firstTime) = _frameSamples.Peek();
         var span = (now - at).TotalSeconds;
-        return span < 0.9 ? null : Math.Max(0, (frame - first) / span);
+        if (span < 0.9)
+        {
+            return null;
+        }
+
+        double? speed = outTime is { } t && firstTime is { } t0 ? Math.Max(0, (t - t0).TotalSeconds / span) : null;
+        return (Math.Max(0, (frame - first) / span), speed);
     }
 
     private void AddToHistory(double fps)

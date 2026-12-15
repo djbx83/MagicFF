@@ -100,6 +100,7 @@ public sealed partial class JobViewModel
 
         // libcaca draws into the console of ffmpeg: give it one. Every other output runs hidden.
         var supervisor = new JobSupervisor { ShowWindow = spec.Format == "caca" };
+        supervisor.ChangePriority(PriorityClass);
         supervisor.Progress += p => Dispatcher.UIThread.Post(() => ShowProgress(p));
         supervisor.LogLine += line => Dispatcher.UIThread.Post(() => AppendLog(line));
         supervisor.StateChanged += e => Dispatcher.UIThread.Post(() => OnSupervisorEvent(e));
@@ -223,8 +224,9 @@ public sealed partial class JobViewModel
             ? "Off: ffmpeg runs once"
             : $"{SelectedRestartPolicy.Label}: restart after {RestartDelay.Trim()} s"
               + (MaxRestarts.Trim().Length > 0 ? $", at most {MaxRestarts.Trim()} times" : ", no limit")
-              + (StallSeconds.Trim() is { Length: > 0 } stall && stall != "0" ? $", hung after {stall} s" : string.Empty)
-              + (AutoStart ? "  ·  starts with MagicFF" : string.Empty);
+              + (StallSeconds.Trim() is { Length: > 0 } stall && stall != "0" ? $", hung after {stall} s" : string.Empty);
+        WatchdogSummary += (AutoStart ? "  ·  starts with MagicFF" : string.Empty)
+            + (PriorityClass == System.Diagnostics.ProcessPriorityClass.AboveNormal ? "  ·  priority above normal" : string.Empty);
     }
 
     private static string StreamSummary(ChoiceItem mode, ChoiceItem? encoder, IEnumerable<string> details)

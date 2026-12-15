@@ -83,8 +83,24 @@ public sealed class JobRunner
 
     public bool IsRunning => _process is { HasExited: false };
 
+    /// <summary>Id of the running ffmpeg, or null.</summary>
+    public int? ProcessId => _process is { HasExited: false } p ? p.Id : null;
+
     /// <summary>Give ffmpeg its own console window (needed by console display outputs such as caca).</summary>
     public bool ShowWindow { get; init; }
+
+    /// <summary>Scheduling priority of ffmpeg. Normal by default; never set it to RealTime.</summary>
+    public ProcessPriorityClass Priority { get; private set; } = ProcessPriorityClass.Normal;
+
+    /// <summary>Sets the priority for the next start and, if ffmpeg runs, changes it right away.</summary>
+    public void ChangePriority(ProcessPriorityClass priority)
+    {
+        Priority = priority;
+        if (_process is { HasExited: false } process && !ProcessTuning.SetPriority(process, priority))
+        {
+            LogLine?.Invoke($"[priority] The system did not allow priority {priority}.");
+        }
+    }
 
     /// <summary>Whether Windows power throttling was turned off for the running ffmpeg.</summary>
     public bool ThrottlingDisabled { get; private set; }
@@ -121,6 +137,11 @@ public sealed class JobRunner
         process.Start();
         ChildProcessGuard.Adopt(process);
         ThrottlingDisabled = ProcessTuning.DisableThrottling(process);
+        if (Priority != ProcessPriorityClass.Normal && !ProcessTuning.SetPriority(process, Priority))
+        {
+            LogLine?.Invoke($"[priority] The system did not allow priority {Priority}: ffmpeg runs at normal priority.");
+        }
+
         _process = process;
         try
         {

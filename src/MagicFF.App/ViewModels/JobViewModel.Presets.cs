@@ -167,6 +167,7 @@ public sealed partial class JobViewModel
         RestartDelay = RestartDelay,
         MaxRestarts = MaxRestarts,
         StallSeconds = StallSeconds,
+        Priority = SelectedPriority.Value,
         ShowPreview = ShowPreview,
     };
 
@@ -230,6 +231,8 @@ public sealed partial class JobViewModel
             RestartDelay = p.RestartDelay.Length > 0 ? p.RestartDelay : RestartDelay;
             MaxRestarts = p.MaxRestarts;
             StallSeconds = p.StallSeconds.Length > 0 ? p.StallSeconds : StallSeconds;
+            // Presets saved before the priority existed: the destination decides, as for a new worker.
+            SelectedPriority = Pick(Priorities, p.Priority) ?? Priorities[Kind == Core.Jobs.DestinationKind.File ? 0 : 1];
             ShowPreview = p.ShowPreview;
 
             // Last: changing source or destination re-suggests it.

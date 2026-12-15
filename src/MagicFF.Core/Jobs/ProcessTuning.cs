@@ -45,6 +45,23 @@ public static class ProcessTuning
         }
     }
 
+    /// <summary>
+    /// Raises (or lowers) the scheduling priority of ffmpeg, so a live output keeps up when other programs load the CPU.
+    /// Returns false when the system refuses, e.g. a negative nice value on Linux without the right to set it.
+    /// </summary>
+    public static bool SetPriority(Process process, ProcessPriorityClass priority)
+    {
+        try
+        {
+            process.PriorityClass = priority;
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or PlatformNotSupportedException)
+        {
+            return false;
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct PowerThrottlingState
     {

@@ -213,7 +213,7 @@
                     <Grid ColumnDefinitions="Auto,*" Margin="0,4">
                         <Border Classes="fold-icon" Margin="0,0,12,0"><PathIcon Data="{StaticResource Icon.Shield}" /></Border>
                         <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Classes="fold-title" Text="Watchdog" />
+                            <TextBlock Classes="fold-title" Text="Watchdog and priority" />
                             <TextBlock Classes="hint" Text="{Binding WatchdogSummary}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </Grid>

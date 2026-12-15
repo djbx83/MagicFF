@@ -105,6 +105,9 @@ public sealed record JobPreset
 
     public string StallSeconds { get; init; } = string.Empty;
 
+    /// <summary>Normal or AboveNormal; empty in presets saved before it existed (the destination decides).</summary>
+    public string Priority { get; init; } = string.Empty;
+
     /// <summary>A small picture of the output on the dashboard (small JPEGs written by the same ffmpeg, read once a second).</summary>
     public bool ShowPreview { get; init; } = true;
 }

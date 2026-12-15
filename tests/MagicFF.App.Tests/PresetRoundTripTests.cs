@@ -110,6 +110,25 @@ public class PresetRoundTripTests
         }
     }
 
+    [Fact]
+    public async Task Preset_saved_before_the_priority_takes_it_from_the_destination()
+    {
+        if (string.IsNullOrEmpty(Ffmpeg))
+        {
+            return;
+        }
+
+        var runner = new ProcessRunner();
+        var schema = await new SchemaService(runner, new SchemaCache()).OpenAsync(Ffmpeg);
+        var worker = new JobViewModel(runner);
+        worker.SetSchema(schema);
+
+        worker.Apply(Make("generator-ndi") with { Priority = string.Empty });
+        Assert.Equal("AboveNormal", worker.SelectedPriority.Value);
+        worker.Apply(Make("capture-file") with { Priority = string.Empty });
+        Assert.Equal("Normal", worker.SelectedPriority.Value);
+    }
+
     private static List<string> Differences(JobPreset expected, JobPreset actual)
     {
         var want = JsonSerializer.SerializeToElement(expected);
@@ -142,6 +161,7 @@ public class PresetRoundTripTests
             RestartPolicy = "Always",
             MaxRestarts = "5",
             StallSeconds = "10",
+            Priority = "AboveNormal",
         },
         "file-srt-x264" => Base() with
         {
@@ -166,6 +186,7 @@ public class PresetRoundTripTests
             Channels = "2",
             AudioBitrate = "192k",
             RestartPolicy = "OnFailure",
+            Priority = "Normal", // a network output, but the preset says Normal: the preset wins
         },
         _ => Base() with
         {
@@ -177,6 +198,7 @@ public class PresetRoundTripTests
             DestinationKind = "File",
             Target = @"C:\temp\screen.mkv",
             Duration = "60",
+            Priority = "AboveNormal", // a file, but the preset asks for a head start
         },
     };
 
@@ -198,5 +220,6 @@ public class PresetRoundTripTests
         RestartPolicy = "Off",
         RestartDelay = "3",
         StallSeconds = "20",
+        Priority = "Normal",
     };
 }

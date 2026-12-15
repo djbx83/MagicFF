@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -150,6 +152,7 @@ public class UiTests
             },
             shots: "1-wizard");
         Assert.Equal("mpegts", worker.SelectedFormat?.Value); // suggested from the address
+        Assert.Equal("AboveNormal", worker.SelectedPriority.Value); // a live output runs ahead of other programs
         Assert.Equal(1, vm.WorkerCount);
         window.Close();
     }
@@ -299,6 +302,7 @@ public class UiTests
         Shot(window, "6-dashboard-two-workers");
         Assert.Equal(before.A, Json(a.ToPreset()));
         Assert.Equal(before.B, Json(b.ToPreset()));
+        Assert.Equal("Normal", b.SelectedPriority.Value); // writing a file needs no head start
         window.Close();
     }
 
@@ -331,6 +335,68 @@ public class UiTests
         Assert.Equal("Light", saved.Theme);
         Assert.Equal(TestApp.Ffmpeg, saved.FfmpegPath);
         vm.Settings.SelectedTheme = "Dark";
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Fps_drops_to_zero_when_the_output_freezes()
+    {
+        if (TestApp.Ffmpeg is null)
+        {
+            return;
+        }
+
+        // A receiver that reads for a while, then stops: ffmpeg fills the socket buffers and blocks on its writes.
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var (window, vm) = await OpenAsync();
+        var worker = await CreateWithWizardAsync(window, vm, "Freezes", Bars,
+            d =>
+            {
+                d.SelectedDestinationKind = d.DestinationKinds.First(k => k.Value == "Network");
+                d.Target = $"tcp://127.0.0.1:{port}";
+            });
+        worker.SelectedFormat = worker.Formats.First(f => f.Value == "mpegts");
+        worker.ReadAtNativeRate = false; // as fast as it can: the buffers fill in moments
+        worker.VideoBitrate = "20M";
+        worker.StartCommand.Execute(null);
+
+        using var client = await listener.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(30));
+        var stream = client.GetStream();
+        var buffer = new byte[1 << 16];
+        var readUntil = DateTime.UtcNow.AddSeconds(6);
+        while (DateTime.UtcNow < readUntil)
+        {
+            while (stream.DataAvailable)
+            {
+                _ = await stream.ReadAsync(buffer);
+            }
+
+            await SettleAsync(50);
+        }
+
+        var flowing = worker.MetricFps;
+        Assert.True(double.TryParse(flowing, System.Globalization.CultureInfo.InvariantCulture, out var fps) && fps > 5, $"fps while flowing: {flowing}");
+
+        // Stop reading, keep the connection open.
+        var frozenBy = DateTime.UtcNow.AddSeconds(30);
+        while (worker.MetricFps != "0" && DateTime.UtcNow < frozenBy)
+        {
+            await SettleAsync(250);
+        }
+
+        Shot(window, "10-frozen-output");
+        Assert.True(worker.IsRunning, worker.State);
+        Assert.Equal("0", worker.MetricFps);
+        Assert.Equal("0.00x", worker.MetricSpeed);
+        Assert.StartsWith("avg ", worker.MetricFpsAverage, StringComparison.Ordinal); // the average alone would not show it
+
+        client.Close(); // ffmpeg's write fails: it can stop
+        listener.Stop();
+        await vm.StopAllAsync();
+        await SettleAsync(500);
+        Assert.False(worker.IsRunning);
         window.Close();
     }
 

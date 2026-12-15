@@ -47,6 +47,7 @@ public sealed partial class JobViewModel : ViewModelBase
         GeneratorRate = GeneratorRates.First(r => r.Value == "25");
         SelectedCaptureMode = CaptureModes[0];
         SelectedRestartPolicy = RestartPolicies[0];
+        SelectedPriority = Priorities[0];
         CaptureRate = GeneratorRates.First(r => r.Value == "30");
         SelectedCaptureAudio = CaptureAudioDevices[0];
         ReloadPresetNames();
@@ -69,7 +70,7 @@ public sealed partial class JobViewModel : ViewModelBase
         nameof(SelectedCaptureMode), nameof(SelectedMonitor), nameof(SelectedWindow), nameof(CaptureRate),
         nameof(CaptureCursor), nameof(SelectedCaptureAudio), nameof(Target), nameof(Input),
         nameof(Duration), nameof(GeneratorSize), nameof(GeneratorRate), nameof(Caption), nameof(ShowTimecode), nameof(ShowClock),
-        nameof(SelectedRestartPolicy), nameof(RestartDelay), nameof(MaxRestarts), nameof(StallSeconds), nameof(AutoStart),
+        nameof(SelectedRestartPolicy), nameof(RestartDelay), nameof(MaxRestarts), nameof(StallSeconds), nameof(SelectedPriority), nameof(AutoStart),
         nameof(ShowPreview),
     };
 
@@ -585,8 +586,35 @@ public sealed partial class JobViewModel : ViewModelBase
     partial void OnSelectedAudioGeneratorChanged(ChoiceItem? value) =>
         _ = LoadGeneratorAsync(value?.Value, GeneratorAudioOptions, isVideo: false);
 
+    /// <summary>
+    /// Scheduling priority of ffmpeg. Measured: a 1080p60 live job next to three CPU-heavy encoders kept 59.9 fps at
+    /// Above normal (worst second 56.9), while at Normal it stuttered (worst seconds 0 to 54 fps in 3 runs of 5).
+    /// </summary>
+    public IReadOnlyList<ChoiceItem> Priorities { get; } =
+    [
+        new(nameof(System.Diagnostics.ProcessPriorityClass.Normal), "Normal", "like any other program"),
+        new(nameof(System.Diagnostics.ProcessPriorityClass.AboveNormal), "Above normal", "ahead of other programs: for live outputs"),
+    ];
+
+    [ObservableProperty]
+    public partial ChoiceItem SelectedPriority { get; set; }
+
+    /// <summary>A running ffmpeg changes priority at once: no restart needed.</summary>
+    partial void OnSelectedPriorityChanged(ChoiceItem value) => _supervisor?.ChangePriority(PriorityClass);
+
+    private System.Diagnostics.ProcessPriorityClass PriorityClass =>
+        Enum.TryParse<System.Diagnostics.ProcessPriorityClass>(SelectedPriority?.Value, out var p) && p is System.Diagnostics.ProcessPriorityClass.Normal or System.Diagnostics.ProcessPriorityClass.AboveNormal
+            ? p
+            : System.Diagnostics.ProcessPriorityClass.Normal;
+
     partial void OnSelectedDestinationKindChanged(ChoiceItem value)
     {
+        // Live outputs run ahead of other programs; a preset that says otherwise is applied after this.
+        if (!_applyingPreset)
+        {
+            SelectedPriority = Priorities[Kind == DestinationKind.File ? 0 : 1];
+        }
+
         RefreshFormats();
         UpdateNativeRateSuggestion();
         Rebuild();

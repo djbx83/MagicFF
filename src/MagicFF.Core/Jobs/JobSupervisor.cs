@@ -56,6 +56,16 @@ public sealed class JobSupervisor
 
     public bool ShowWindow { get; init; }
 
+    /// <summary>Scheduling priority of every ffmpeg this supervisor starts.</summary>
+    public System.Diagnostics.ProcessPriorityClass Priority { get; private set; } = System.Diagnostics.ProcessPriorityClass.Normal;
+
+    /// <summary>Changes the priority of the running ffmpeg now, and of the ones started after a restart.</summary>
+    public void ChangePriority(System.Diagnostics.ProcessPriorityClass priority)
+    {
+        Priority = priority;
+        _runner?.ChangePriority(priority);
+    }
+
     public int Restarts { get; private set; }
 
     /// <summary>Runs until ffmpeg ends for good, the watchdog gives up, or <see cref="StopAsync"/> is called.</summary>
@@ -69,6 +79,7 @@ public sealed class JobSupervisor
             }
 
             var runner = new JobRunner { ShowWindow = ShowWindow };
+            runner.ChangePriority(Priority);
             var lastAdvance = DateTime.UtcNow;
             TimeSpan? lastTime = null;
             long? lastFrame = null;
