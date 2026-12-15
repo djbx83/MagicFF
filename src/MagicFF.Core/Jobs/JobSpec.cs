@@ -133,4 +133,4 @@ public sealed record JobSpec
 /// <param name="Path">The JPEG file.</param>
 /// <param name="Map">The video stream to show, e.g. "0:v:0" or "0:3". It must exist: an output without streams fails the job.</param>
 /// <param name="Width">Width in pixels; the height follows the picture.</param>
-public sealed record PreviewOutput(string Path, string Map, int Width = 320);
+public sealed record PreviewOutput(string Path, string Map, int Width = 320, int Rate = 10);

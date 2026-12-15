@@ -131,11 +131,16 @@ public static class CommandBuilder
         return args;
     }
 
-    /// <summary>The preview output: its own -map and -vf, the same duration as the main output (or it would never end).</summary>
+    /// <summary>
+    /// The preview output: its own -map and -vf, the same duration as the main output (or it would never end).
+    /// It must not lag: ffmpeg's scheduler holds every output back to about 100 ms ahead of the slowest one, and
+    /// with -re the main output cannot win the lost time back. One picture a second cut a 60 fps NDI output to
+    /// ~36 fps; at 10 a second or more the main output keeps its rate (measured, see the commit message).
+    /// </summary>
     private static void AddPreview(List<string> args, PreviewOutput preview, string? duration)
     {
         args.AddRange(["-map", preview.Map, "-an", "-sn", "-dn"]);
-        args.AddRange(["-vf", $"fps=1,scale={preview.Width.ToString(CultureInfo.InvariantCulture)}:-2"]);
+        args.AddRange(["-vf", $"fps={preview.Rate.ToString(CultureInfo.InvariantCulture)},scale={preview.Width.ToString(CultureInfo.InvariantCulture)}:-2"]);
         args.AddRange(["-q:v", "6"]);
         AddValue(args, "-t", duration);
         args.AddRange(["-update", "1", "-atomic_writing", "1", "-f", "image2", preview.Path]);

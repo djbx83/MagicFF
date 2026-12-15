@@ -234,3 +234,59 @@ public sealed class ChildProcessGuardTests
         }
     }
 }
+
+/// <summary>The dashboard preview is a second output of the same ffmpeg: it must not slow the main one down.</summary>
+[Collection(TimingCollection.Name)]
+public sealed class PreviewPacingTests(ITestOutputHelper output)
+{
+    private static readonly string? Ffmpeg = Environment.GetEnvironmentVariable("MAGICFF_FFMPEG");
+
+    /// <summary>Picture rate of the preview (set it to 1 to see the fault come back: ~37 fps).</summary>
+    private const int PreviewRate = 10;
+
+    [Fact]
+    public async Task Preview_keeps_a_real_time_output_at_its_full_rate()
+    {
+        if (Ffmpeg is null)
+        {
+            return;
+        }
+
+        // With one picture a second, a 60 fps -re output fell to ~36 fps (whole-second freezes).
+        var picture = Path.Combine(Path.GetTempPath(), $"magicff-pacing-{Guid.NewGuid():N}.jpg");
+        try
+        {
+            var spec = new JobSpec
+            {
+                // The "Color bars" worker that showed the fault, with the null muxer in place of NDI.
+                Input = "smptehdbars=size=1920x1080:rate=60",
+                InputFormat = "lavfi",
+                AudioInput = "sine=frequency=1000:sample_rate=48000",
+                AudioInputFormat = "lavfi",
+                Maps = ["0:v", "1:a"],
+                ReadAtNativeRate = true,
+                Duration = "8",
+                DestinationKind = DestinationKind.Device,
+                Format = "null",
+                Target = "-",
+                VideoMode = StreamMode.Auto,
+                PixelFormat = "uyvy422",
+                AudioMode = StreamMode.Auto,
+                Preview = new PreviewOutput(picture, "0:v:0", Rate: PreviewRate),
+            };
+            var runner = new JobRunner();
+            JobProgress? last = null;
+            runner.Progress += p => last = p;
+            var exit = await runner.RunAsync(Ffmpeg, CommandBuilder.Build(spec)).WaitAsync(TimeSpan.FromSeconds(60));
+
+            output.WriteLine($"frames {last?.Frame}, average {last?.Fps} fps, speed {last?.Speed}");
+            Assert.Equal(0, exit);
+            Assert.Equal(480, last?.Frame);
+            Assert.True(last?.Fps >= 54, $"the output ran at {last?.Fps} fps instead of 60");
+        }
+        finally
+        {
+            File.Delete(picture);
+        }
+    }
+}
