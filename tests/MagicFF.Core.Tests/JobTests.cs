@@ -278,6 +278,47 @@ public sealed class LiveJobRunnerTests(ITestOutputHelper output)
 {
     private static string? FfmpegPath => Environment.GetEnvironmentVariable("MAGICFF_FFMPEG");
 
+    /// <summary>The dashboard preview: a second output that writes one small JPEG per second, ending with the job.</summary>
+    [Fact]
+    public async Task Preview_WritesAPictureAndEndsWithTheJob()
+    {
+        if (FfmpegPath is not { } ffmpeg)
+        {
+            output.WriteLine("MAGICFF_FFMPEG not set: skipped.");
+            return;
+        }
+
+        var picture = Path.Combine(Path.GetTempPath(), $"magicff-preview-{Guid.NewGuid():N}.jpg");
+        try
+        {
+            // An endless source with a duration: without "-t" on the preview output too, ffmpeg would never end.
+            var spec = new JobSpec
+            {
+                Input = "smptehdbars=size=1280x720:rate=25",
+                InputFormat = "lavfi",
+                ReadAtNativeRate = true,
+                Duration = "3",
+                DestinationKind = DestinationKind.Network,
+                Format = "mpegts",
+                Target = "udp://127.0.0.1:47011?pkt_size=1316",
+                VideoMode = StreamMode.Auto,
+                AudioMode = StreamMode.Disabled,
+                Preview = new PreviewOutput(picture, "0:v:0"),
+            };
+            Assert.Null(CommandBuilder.Validate(spec));
+            var exit = await new JobRunner().RunAsync(ffmpeg, CommandBuilder.Build(spec)).WaitAsync(TimeSpan.FromSeconds(30));
+
+            Assert.Equal(0, exit);
+            var bytes = await File.ReadAllBytesAsync(picture);
+            Assert.True(bytes.Length > 500);
+            Assert.Equal(new byte[] { 0xFF, 0xD8 }, bytes[..2]); // a JPEG
+        }
+        finally
+        {
+            File.Delete(picture);
+        }
+    }
+
     [Fact]
     public async Task ShortJob_ReportsProgressAndEnds()
     {

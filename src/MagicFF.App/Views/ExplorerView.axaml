@@ -17,7 +17,7 @@
 
             <!-- component tree -->
             <DockPanel>
-                <TextBox DockPanel.Dock="Top" Text="{Binding FilterText}" PlaceholderText="Filter by name or descriptionâ€¦" Margin="0,0,0,6" />
+                <TextBox DockPanel.Dock="Top" Text="{Binding FilterText}" PlaceholderText="Filter by name or description…" Margin="0,0,0,6" />
                 <TreeView ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedNode}">
                     <TreeView.DataTemplates>
                         <TreeDataTemplate DataType="vm:ComponentGroupViewModel" ItemsSource="{Binding Items}">

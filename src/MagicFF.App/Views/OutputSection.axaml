@@ -9,10 +9,6 @@
     <StackPanel>
         <ListBox Classes="segmented" ItemsSource="{Binding DestinationKinds}" SelectedItem="{Binding SelectedDestinationKind}" />
         <StackPanel Classes="field">
-            <TextBlock Classes="label" Text="Format" />
-            <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}" />
-        </StackPanel>
-        <StackPanel Classes="field">
             <TextBlock Classes="label" Text="{Binding TargetLabel}" />
             <Grid ColumnDefinitions="*,Auto">
                 <TextBox Text="{Binding Target}" PlaceholderText="{Binding TargetPlaceholder}" />
@@ -20,6 +16,15 @@
                         IsVisible="{Binding IsFileDestination}" Click="OnBrowseTargetClick" />
             </Grid>
         </StackPanel>
-        <v:OptionEditorView DataContext="{Binding FormatOptions}" />
+        <StackPanel Classes="field">
+            <TextBlock Classes="label" Text="Format" />
+            <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}" />
+        </StackPanel>
+        <Expander Classes="advanced">
+            <Expander.Header>
+                <TextBlock Text="Advanced: format options" />
+            </Expander.Header>
+            <v:OptionEditorView DataContext="{Binding FormatOptions}" />
+        </Expander>
     </StackPanel>
 </UserControl>

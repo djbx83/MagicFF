@@ -31,8 +31,11 @@
         </Grid>
         <TextBlock Classes="hint" IsVisible="{Binding !IsAudioProcessed}" Margin="0,0,0,8"
                    Text="Copy keeps the original sound untouched; Off leaves it out." />
-        <Panel IsVisible="{Binding IsAudioEncode}">
+        <Expander Classes="advanced" IsVisible="{Binding IsAudioEncode}">
+            <Expander.Header>
+                <TextBlock Text="Advanced: encoder options" />
+            </Expander.Header>
             <v:OptionEditorView DataContext="{Binding AudioOptions}" />
-        </Panel>
+        </Expander>
     </StackPanel>
 </UserControl>

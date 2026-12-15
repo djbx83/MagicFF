@@ -53,6 +53,18 @@ public class UiTests
         vm.AddWorkerCommand.Execute(null);
         await SettleAsync(500);
         var wizard = Assert.IsType<WizardViewModel>(vm.CurrentPage);
+
+        // First the big tiles, nothing else; Next waits for a choice.
+        Assert.False(wizard.NextCommand.CanExecute(null));
+        Assert.Equal("Choose what to take.", wizard.Blocker);
+        if (shots is not null)
+        {
+            Shot(window, shots + "-0-tiles");
+        }
+
+        ClickTile(window, wizard.SourceTiles[0].Kind.Label);
+        await SettleAsync(300);
+        Assert.True(wizard.SourceChosen);
         Assert.False(wizard.NextCommand.CanExecute(null) && wizard.Draft.IsFileSource, "a file source needs an address first");
 
         source(wizard.Draft);
@@ -64,6 +76,9 @@ public class UiTests
 
         Assert.True(wizard.NextCommand.CanExecute(null), wizard.Blocker);
         wizard.NextCommand.Execute(null);
+        await SettleAsync(300);
+        Assert.Equal("Choose where it goes.", wizard.Blocker);
+        ClickTile(window, "File");
         await SettleAsync(300);
         Assert.False(wizard.NextCommand.CanExecute(null), "the destination is empty");
         destination(wizard.Draft);
@@ -96,6 +111,16 @@ public class UiTests
         await SettleAsync(300);
         Assert.IsType<DashboardViewModel>(vm.CurrentPage);
         return vm.Workers.Single(w => w.Name == name);
+    }
+
+    /// <summary>Presses the wizard tile with this title, through its button.</summary>
+    private static void ClickTile(Window window, string title)
+    {
+        var tile = window.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.Classes.Contains("tile") && b.IsEffectivelyVisible)
+            .Single(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == title));
+        Assert.True(tile.Command!.CanExecute(tile.CommandParameter));
+        tile.Command.Execute(tile.CommandParameter);
     }
 
     private static void Bars(JobViewModel d)
@@ -145,11 +170,20 @@ public class UiTests
             });
         worker.StartCommand.Execute(null);
         await SettleAsync(5000);
-        Shot(window, "2-dashboard-running");
         Assert.Equal("Running", worker.State);
         Assert.NotEqual("—", worker.MetricFps);
         Assert.NotEmpty(worker.FpsPoints);
         Assert.Equal(1, vm.RunningCount);
+
+        // The picture of the output, one a second (process start can be slow under load).
+        for (var i = 0; i < 30 && !worker.HasPreviewImage; i++)
+        {
+            await SettleAsync(500);
+        }
+
+        Assert.True(worker.HasPreviewImage, worker.PreviewHint);
+        await SettleAsync(1200);
+        Shot(window, "2-dashboard-running");
 
         vm.OpenWorkerCommand.Execute(worker);
         await SettleAsync(500);
@@ -258,6 +292,38 @@ public class UiTests
         Shot(window, "6-dashboard-two-workers");
         Assert.Equal(before.A, Json(a.ToPreset()));
         Assert.Equal(before.B, Json(b.ToPreset()));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Settings_page_holds_the_ffmpeg_build_and_the_theme()
+    {
+        if (TestApp.Ffmpeg is null)
+        {
+            return;
+        }
+
+        var (window, vm) = await OpenAsync();
+        vm.ShowSettingsCommand.Execute(null);
+        await SettleAsync(500);
+        Assert.True(vm.IsSettingsPage);
+        Shot(window, "7-settings");
+
+        var tabs = window.GetVisualDescendants().OfType<TabControl>().Single();
+        Assert.Contains("What this ffmpeg can do", tabs.Items.OfType<TabItem>().Select(t => t.Header as string));
+        tabs.SelectedIndex = 1;
+        await SettleAsync(500);
+        Assert.NotEmpty(vm.Groups);
+        Shot(window, "8-settings-components");
+
+        // The theme is stored next to the ffmpeg path, and does not wipe it.
+        vm.Settings.SelectedTheme = "Light";
+        await SettleAsync(500);
+        Shot(window, "9-light-theme");
+        var saved = new AppSettingsStore().Load();
+        Assert.Equal("Light", saved.Theme);
+        Assert.Equal(TestApp.Ffmpeg, saved.FfmpegPath);
+        vm.Settings.SelectedTheme = "Dark";
         window.Close();
     }
 

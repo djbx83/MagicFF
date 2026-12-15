@@ -104,6 +104,9 @@ public sealed record JobPreset
     public string MaxRestarts { get; init; } = string.Empty;
 
     public string StallSeconds { get; init; } = string.Empty;
+
+    /// <summary>A small picture of the output on the dashboard (one JPEG a second from the same ffmpeg).</summary>
+    public bool ShowPreview { get; init; } = true;
 }
 
 /// <summary>A worker as saved between sessions.</summary>

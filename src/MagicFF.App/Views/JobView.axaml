@@ -7,7 +7,7 @@
 
     <!-- The page of one worker: status and controls on top, then every setting in a foldable section. -->
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="24,20,24,24" Spacing="12" MaxWidth="1100" HorizontalAlignment="Stretch">
+        <StackPanel Margin="20,16,20,20" Spacing="8" MaxWidth="1100" HorizontalAlignment="Stretch">
 
             <!-- ================= HEADER: name, state, controls, figures ================= -->
             <Border Classes="card">
@@ -20,11 +20,17 @@
                             <TextBlock Text="{Binding Summary}" Classes="hint" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                         </StackPanel>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <Button Classes="accent" Content="▶  Start" Command="{Binding StartCommand}" Padding="18,8" />
-                            <Button Content="■  Stop" Command="{Binding StopCommand}" Padding="14,8" />
-                            <Button Content="Restart" Command="{Binding RestartCommand}" Padding="14,8"
-                                    ToolTip.Tip="Stop and start again with the current settings" />
-                            <Button Content="•••" Padding="12,8" ToolTip.Tip="More">
+                            <Button Classes="accent" Command="{Binding StartCommand}" Padding="16,7">
+                                <StackPanel Orientation="Horizontal" Spacing="8"><PathIcon Data="{StaticResource Icon.Play}" /><TextBlock Text="Start" /></StackPanel>
+                            </Button>
+                            <Button Command="{Binding StopCommand}" Padding="14,7">
+                                <StackPanel Orientation="Horizontal" Spacing="8"><PathIcon Data="{StaticResource Icon.Stop}" Foreground="#F85149" /><TextBlock Text="Stop" /></StackPanel>
+                            </Button>
+                            <Button Command="{Binding RestartCommand}" Padding="14,7" ToolTip.Tip="Stop and start again with the current settings">
+                                <StackPanel Orientation="Horizontal" Spacing="8"><PathIcon Data="{StaticResource Icon.Restart}" /><TextBlock Text="Restart" /></StackPanel>
+                            </Button>
+                            <Button Padding="10,9" ToolTip.Tip="More">
+                                <PathIcon Data="{StaticResource Icon.More}" />
                                 <Button.Flyout>
                                     <MenuFlyout>
                                         <MenuItem Header="Duplicate this worker"
@@ -44,15 +50,24 @@
                     </StackPanel>
                     <TextBlock Text="{Binding Problem}" Classes="warning" IsVisible="{Binding HasProblem}" FontWeight="SemiBold" />
 
-                    <!-- live figures -->
-                    <Grid ColumnDefinitions="*,*,*,*,*,*,Auto" IsVisible="{Binding IsRunning}" Margin="0,4,0,0">
+                    <!-- live figures, with what goes out -->
+                    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsRunning}" Margin="0,4,0,0">
+                    <Border Width="160" Height="90" CornerRadius="6" ClipToBounds="True" Background="#0D1117" Margin="0,0,16,0"
+                            IsVisible="{Binding ShowPreview}">
+                        <Panel>
+                            <Image Source="{Binding PreviewImage}" Stretch="Uniform" IsVisible="{Binding HasPreviewImage}" />
+                            <TextBlock Text="{Binding PreviewHint}" FontSize="11" Foreground="#8B949E" TextWrapping="Wrap" TextAlignment="Center"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8" IsVisible="{Binding !HasPreviewImage}" />
+                        </Panel>
+                    </Border>
+                    <Grid Grid.Column="1" ColumnDefinitions="*,*,*,*,*,*,Auto" VerticalAlignment="Center">
                         <StackPanel>
                             <TextBlock Classes="metric-label" Text="FPS" />
-                            <TextBlock Classes="metric-small" Text="{Binding MetricFps}" />
+                            <TextBlock Classes="metric" Text="{Binding MetricFps}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1">
                             <TextBlock Classes="metric-label" Text="SPEED" />
-                            <TextBlock Classes="metric-small" Text="{Binding MetricSpeed}" />
+                            <TextBlock Classes="metric" Text="{Binding MetricSpeed}" />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock Classes="metric-label" Text="BITRATE" />
@@ -74,6 +89,7 @@
                             <Polyline Points="{Binding FpsPoints}" Stroke="{DynamicResource AccentFillColorDefaultBrush}" StrokeThickness="1.5" />
                         </Border>
                     </Grid>
+                    </Grid>
                     <ProgressBar Value="{Binding ProgressPercent}" Maximum="100" IsVisible="{Binding HasKnownDuration}" />
 
                     <!-- settings changed while running -->
@@ -85,6 +101,9 @@
                             <Button Grid.Column="1" Classes="accent" Content="Restart now" Command="{Binding RestartCommand}" Margin="12,0,0,0" />
                         </Grid>
                     </Border>
+
+                    <CheckBox IsChecked="{Binding ShowPreview}"
+                              Content="Show a picture of the output (one a second; costs some CPU, applies at the next start)" />
 
                     <!-- presets -->
                     <Separator Classes="thin" Margin="0,2" />

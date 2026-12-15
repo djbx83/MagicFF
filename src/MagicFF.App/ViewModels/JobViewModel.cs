@@ -70,6 +70,7 @@ public sealed partial class JobViewModel : ViewModelBase
         nameof(CaptureCursor), nameof(SelectedCaptureAudio), nameof(Target), nameof(Input),
         nameof(Duration), nameof(GeneratorSize), nameof(GeneratorRate), nameof(Caption), nameof(ShowTimecode), nameof(ShowClock),
         nameof(SelectedRestartPolicy), nameof(RestartDelay), nameof(MaxRestarts), nameof(StallSeconds), nameof(AutoStart),
+        nameof(ShowPreview),
     };
 
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
@@ -831,8 +832,15 @@ public sealed partial class JobViewModel : ViewModelBase
             }
         }
 
+        // The dashboard preview needs a video stream that surely exists: an output without streams fails the job.
+        string? previewMap = IsCapture ? "0:v:0"
+            : IsGenerator ? (HasVideoGenerator ? "0:v:0" : null)
+            : SourceStreams.FirstOrDefault(s => s.IsSelected && s.Stream.Type == "video") is { } shown ? "0:" + shown.Stream.Index.ToString(CultureInfo.InvariantCulture)
+            : null;
+
         return new JobSpec
         {
+            Preview = ShowPreview && previewMap is not null ? new PreviewOutput(PreviewPath, previewMap) : null,
             Streams = streams,
             CopySubtitles = copySubtitles,
             Input = input,

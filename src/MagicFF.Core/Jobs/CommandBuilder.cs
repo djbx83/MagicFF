@@ -122,7 +122,23 @@ public static class CommandBuilder
         AddOptions(args, job.FormatOptions, specifier: null);
         AddValue(args, "-t", job.Duration);
         args.Add(job.Target.Trim());
+
+        if (job.Preview is { } preview)
+        {
+            AddPreview(args, preview, job.Duration);
+        }
+
         return args;
+    }
+
+    /// <summary>The preview output: its own -map and -vf, the same duration as the main output (or it would never end).</summary>
+    private static void AddPreview(List<string> args, PreviewOutput preview, string? duration)
+    {
+        args.AddRange(["-map", preview.Map, "-an", "-sn", "-dn"]);
+        args.AddRange(["-vf", $"fps=1,scale={preview.Width.ToString(CultureInfo.InvariantCulture)}:-2"]);
+        args.AddRange(["-q:v", "6"]);
+        AddValue(args, "-t", duration);
+        args.AddRange(["-update", "1", "-atomic_writing", "1", "-f", "image2", preview.Path]);
     }
 
     /// <summary>A copy-pasteable PowerShell rendering of the command.</summary>

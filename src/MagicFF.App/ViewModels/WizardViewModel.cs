@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
+using Avalonia;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -18,6 +21,24 @@ public sealed partial class WizardStep(int number, string title) : ObservableObj
 
     [ObservableProperty]
     public partial bool IsDone { get; set; }
+}
+
+/// <summary>A big choice on the first steps of the wizard: what to take, where it goes.</summary>
+public sealed record WizardTile(ChoiceItem Kind, Geometry? Icon)
+{
+    public static WizardTile For(ChoiceItem kind)
+    {
+        var key = kind.Value switch
+        {
+            "capture" => "Icon.Screen",
+            "generator" => "Icon.Bars",
+            "Network" => "Icon.Network",
+            "Device" => "Icon.Live",
+            _ => "Icon.File",
+        };
+        Geometry? icon = Application.Current?.TryGetResource(key, null, out var found) == true ? found as Geometry : null;
+        return new WizardTile(kind, icon);
+    }
 }
 
 /// <summary>
@@ -42,8 +63,46 @@ public sealed partial class WizardViewModel : ViewModelBase
             new(4, "Name & reliability"),
         ];
         draft.PropertyChanged += OnDraftChanged;
+        DestinationTiles = [.. draft.DestinationKinds.Select(WizardTile.For)];
         Go(0);
     }
+
+    /// <summary>What can be taken: depends on the ffmpeg build (screen capture is not in every one).</summary>
+    public IReadOnlyList<WizardTile> SourceTiles => [.. Draft.SourceKinds.Select(WizardTile.For)];
+
+    public IReadOnlyList<WizardTile> DestinationTiles { get; }
+
+    /// <summary>The first step shows only the big choices until one is made.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Blocker), nameof(HasBlocker))]
+    [NotifyCanExecuteChangedFor(nameof(NextCommand))]
+    public partial bool SourceChosen { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Blocker), nameof(HasBlocker))]
+    [NotifyCanExecuteChangedFor(nameof(NextCommand))]
+    public partial bool DestinationChosen { get; set; }
+
+    [RelayCommand]
+    private void ChooseSource(WizardTile tile)
+    {
+        Draft.SelectedSourceKind = tile.Kind;
+        SourceChosen = true;
+    }
+
+    [RelayCommand]
+    private void ChooseDestination(WizardTile tile)
+    {
+        Draft.SelectedDestinationKind = tile.Kind;
+        DestinationChosen = true;
+    }
+
+    /// <summary>Back to the big choices.</summary>
+    [RelayCommand]
+    private void ChangeSource() => SourceChosen = false;
+
+    [RelayCommand]
+    private void ChangeDestination() => DestinationChosen = false;
 
     public JobViewModel Draft { get; }
 
@@ -88,6 +147,8 @@ public sealed partial class WizardViewModel : ViewModelBase
     /// <summary>What stops the current step from going on, in words; empty when it can.</summary>
     public string Blocker => Step switch
     {
+        0 when !SourceChosen => "Choose what to take.",
+        1 when !DestinationChosen => "Choose where it goes.",
         0 when !Draft.SourceReady => Draft.IsFileSource ? "Enter a file or an address to continue." : Draft.Problem,
         1 when !Draft.OutputReady => "Enter where the output goes to continue.",
         3 when Draft.HasProblem => Draft.Problem,
@@ -98,6 +159,18 @@ public sealed partial class WizardViewModel : ViewModelBase
 
     private void OnDraftChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(JobViewModel.SourceKinds))
+        {
+            OnPropertyChanged(nameof(SourceTiles));
+        }
+
+        // A preset says both what to take and where it goes.
+        if (e.PropertyName == nameof(JobViewModel.SelectedPreset) && Draft.SelectedPreset is not null)
+        {
+            SourceChosen = true;
+            DestinationChosen = true;
+        }
+
         if (e.PropertyName is nameof(JobViewModel.SourceReady) or nameof(JobViewModel.OutputReady)
             or nameof(JobViewModel.Problem) or nameof(JobViewModel.IsFileSource))
         {

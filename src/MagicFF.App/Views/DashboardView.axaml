@@ -6,7 +6,7 @@
 
     <!-- The start page: totals, then one card per worker with its live figures. -->
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="24,20,24,24" Spacing="16">
+        <StackPanel Margin="20,16,20,20" Spacing="12">
 
             <Grid ColumnDefinitions="*,Auto">
                 <StackPanel>
@@ -14,9 +14,15 @@
                     <TextBlock Text="Every worker at a glance. Click a card to open its settings." Classes="hint" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Button Content="▶  Start all" Command="{Binding Main.StartAllCommand}" Padding="16,8" />
-                    <Button Content="■  Stop all" Command="{Binding Main.StopAllCommand}" Padding="16,8" />
-                    <Button Classes="accent" Content="+  New worker" Command="{Binding Main.AddWorkerCommand}" Padding="16,8" />
+                    <Button Command="{Binding Main.StartAllCommand}" Padding="14,7">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><PathIcon Data="{StaticResource Icon.Play}" /><TextBlock Text="Start all" /></StackPanel>
+                    </Button>
+                    <Button Command="{Binding Main.StopAllCommand}" Padding="14,7">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><PathIcon Data="{StaticResource Icon.Stop}" /><TextBlock Text="Stop all" /></StackPanel>
+                    </Button>
+                    <Button Classes="accent" Command="{Binding Main.AddWorkerCommand}" Padding="14,7">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><PathIcon Data="{StaticResource Icon.Add}" /><TextBlock Text="New worker" /></StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
 
@@ -54,7 +60,7 @@
                     <TextBlock Text="No workers yet" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
                     <TextBlock Classes="hint" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="520"
                                Text="A worker is one ffmpeg job: a source, a destination and how to convert between them. Create as many as you need: they run side by side." />
-                    <Button Classes="accent" Content="+  Create the first worker" Command="{Binding Main.AddWorkerCommand}"
+                    <Button Classes="accent" Content="Create the first worker" Command="{Binding Main.AddWorkerCommand}"
                             HorizontalAlignment="Center" Padding="20,10" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>
@@ -63,78 +69,100 @@
             <ItemsControl ItemsSource="{Binding Main.Workers}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <WrapPanel ItemWidth="560" />
+                        <WrapPanel ItemWidth="580" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="vm:JobViewModel">
-                        <Border Classes="card" Margin="0,0,16,16" Cursor="Hand"
+                        <!-- the stripe on the left takes the colour of the state -->
+                        <Border Classes="card" Margin="0,0,12,12" Padding="0" Cursor="Hand" ClipToBounds="True"
                                 PointerPressed="OnCardPressed">
-                            <StackPanel Spacing="10">
-                                <Grid ColumnDefinitions="Auto,*,Auto">
-                                    <Ellipse Width="12" Height="12" Fill="{Binding StateBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Summary}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
-                                        <Button Content="▶" Padding="12,5" Command="{Binding StartCommand}" ToolTip.Tip="Start" />
-                                        <Button Content="■" Padding="12,5" Command="{Binding StopCommand}" ToolTip.Tip="Stop" />
-                                        <Button Content="Restart" Padding="12,5" Command="{Binding RestartCommand}" ToolTip.Tip="Stop and start again" />
-                                    </StackPanel>
-                                </Grid>
+                            <Grid ColumnDefinitions="5,*">
+                                <Rectangle Fill="{Binding StateBrush}" />
+                                <StackPanel Grid.Column="1" Spacing="10" Margin="14,10,14,12">
 
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBlock Text="{Binding State}" FontWeight="SemiBold" Foreground="{Binding StateBrush}" />
-                                    <TextBlock Text="{Binding RestartCount, StringFormat='· restarted {0}×'}" Classes="warning" FontSize="12"
-                                               VerticalAlignment="Center" IsVisible="{Binding HasRestarts}" />
-                                    <TextBlock Text="{Binding StatusDetail}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                               MaxWidth="360" VerticalAlignment="Center" />
-                                </StackPanel>
+                                    <!-- name, state, buttons -->
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Summary}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
+                                            <Button Padding="9,7" Command="{Binding StartCommand}" ToolTip.Tip="Start">
+                                                <PathIcon Data="{StaticResource Icon.Play}" Foreground="#3FB950" />
+                                            </Button>
+                                            <Button Padding="9,7" Command="{Binding StopCommand}" ToolTip.Tip="Stop">
+                                                <PathIcon Data="{StaticResource Icon.Stop}" Foreground="#F85149" />
+                                            </Button>
+                                            <Button Padding="9,7" Command="{Binding RestartCommand}" ToolTip.Tip="Stop and start again">
+                                                <PathIcon Data="{StaticResource Icon.Restart}" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
 
-                                <Grid ColumnDefinitions="*,*,*,*">
-                                    <StackPanel>
-                                        <TextBlock Classes="metric-label" Text="FPS" />
-                                        <TextBlock Classes="metric" Text="{Binding MetricFps}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{Binding State}" FontWeight="SemiBold" Foreground="{Binding StateBrush}" />
+                                        <TextBlock Text="{Binding RestartCount, StringFormat='· restarted {0}×'}" Classes="warning" FontSize="12"
+                                                   VerticalAlignment="Center" IsVisible="{Binding HasRestarts}" />
+                                        <TextBlock Text="{Binding StatusDetail}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                   MaxWidth="360" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Classes="metric-label" Text="SPEED" />
-                                        <TextBlock Classes="metric" Text="{Binding MetricSpeed}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Classes="metric-label" Text="BITRATE" />
-                                        <TextBlock Classes="metric-small" Text="{Binding MetricBitrate}" Margin="0,6,0,0" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="3">
-                                        <TextBlock Classes="metric-label" Text="UP FOR" />
-                                        <TextBlock Classes="metric-small" Text="{Binding Uptime}" Margin="0,6,0,0" />
-                                    </StackPanel>
-                                </Grid>
 
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Bottom">
-                                        <StackPanel>
-                                            <TextBlock Classes="metric-label" Text="TIME" />
-                                            <TextBlock Classes="metric-small" Text="{Binding MetricTime}" />
-                                        </StackPanel>
-                                        <StackPanel>
-                                            <TextBlock Classes="metric-label" Text="FRAMES" />
-                                            <TextBlock Classes="metric-small" Text="{Binding MetricFrames}" />
-                                        </StackPanel>
-                                        <StackPanel>
-                                            <TextBlock Classes="metric-label" Text="DUP / DROP" />
-                                            <TextBlock Classes="metric-small" Text="{Binding MetricDrops}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Spacing="2">
-                                        <Border Width="240" Height="36" Background="{DynamicResource ControlFillColorSecondaryBrush}" CornerRadius="4"
-                                                ClipToBounds="True">
-                                            <Polyline Points="{Binding FpsPoints}" Stroke="{DynamicResource AccentFillColorDefaultBrush}" StrokeThickness="1.5" />
+                                    <!-- what goes out (one frame a second), next to the figures -->
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <Border Width="224" Height="126" CornerRadius="6" ClipToBounds="True" Background="#0D1117"
+                                                Margin="0,0,14,0" VerticalAlignment="Top">
+                                            <Panel>
+                                                <Image Source="{Binding PreviewImage}" Stretch="Uniform" IsVisible="{Binding HasPreviewImage}" />
+                                                <TextBlock Text="{Binding PreviewHint}" FontSize="11" Foreground="#8B949E" TextWrapping="Wrap"
+                                                           TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12"
+                                                           IsVisible="{Binding !HasPreviewImage}" />
+                                            </Panel>
                                         </Border>
-                                        <TextBlock Text="{Binding FpsRange}" FontSize="10" Classes="hint" HorizontalAlignment="Right" />
-                                    </StackPanel>
-                                </Grid>
-                            </StackPanel>
+                                        <Grid Grid.Column="1" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto">
+                                            <StackPanel>
+                                                <TextBlock Classes="metric-label" Text="FPS" />
+                                                <TextBlock Classes="metric-hero" Text="{Binding MetricFps}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Classes="metric-label" Text="SPEED" />
+                                                <TextBlock Classes="metric-hero" Text="{Binding MetricSpeed}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="1" Margin="0,4,0,0">
+                                                <TextBlock Classes="metric-label" Text="BITRATE" />
+                                                <TextBlock Classes="metric-small" Text="{Binding MetricBitrate}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,4,0,0">
+                                                <TextBlock Classes="metric-label" Text="UP FOR" />
+                                                <TextBlock Classes="metric-small" Text="{Binding Uptime}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="2" Margin="0,4,0,0">
+                                                <TextBlock Classes="metric-label" Text="FRAMES" />
+                                                <TextBlock Classes="metric-small" Text="{Binding MetricFrames}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,4,0,0">
+                                                <TextBlock Classes="metric-label" Text="DUP / DROP" />
+                                                <TextBlock Classes="metric-small" Text="{Binding MetricDrops}"
+                                                           Classes.warning="{Binding HasDrops}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Grid>
+
+                                    <!-- fps over the last minutes -->
+                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                                        <Border Grid.ColumnSpan="2" Height="36" Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                                CornerRadius="4" ClipToBounds="True">
+                                            <Viewbox Stretch="Fill">
+                                                <Canvas Width="240" Height="36">
+                                                    <Polyline Points="{Binding FpsPoints}" Stroke="{DynamicResource AccentFillColorDefaultBrush}" StrokeThickness="1.5" />
+                                                </Canvas>
+                                            </Viewbox>
+                                        </Border>
+                                        <TextBlock Grid.Row="1" Text="{Binding MetricTime, StringFormat='time {0}'}" FontSize="10" Classes="hint" />
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding FpsRange}" FontSize="10" Classes="hint" />
+                                    </Grid>
+                                </StackPanel>
+                            </Grid>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

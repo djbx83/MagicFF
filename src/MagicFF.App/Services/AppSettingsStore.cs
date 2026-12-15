@@ -7,6 +7,9 @@ namespace MagicFF.App.Services;
 public sealed record AppSettings
 {
     public string? FfmpegPath { get; init; }
+
+    /// <summary>Dark, Light or System.</summary>
+    public string Theme { get; init; } = "Dark";
 }
 
 /// <summary>Per-user settings stored as JSON under LocalApplicationData/MagicFF.</summary>

@@ -5,7 +5,18 @@ using Xunit.Abstractions;
 
 namespace MagicFF.Core.Tests;
 
+/// <summary>
+/// Tests that measure time. They run alone, after the others: next to the CPU-heavy live tests,
+/// starting a process can take tens of seconds and the measures say nothing.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class TimingCollection
+{
+    public const string Name = "Timing";
+}
+
 /// <summary>Watchdog behaviour against a real ffmpeg (MAGICFF_FFMPEG); returns at once otherwise.</summary>
+[Collection(TimingCollection.Name)]
 public sealed class WatchdogTests(ITestOutputHelper output)
 {
     private static string? Ffmpeg => Environment.GetEnvironmentVariable("MAGICFF_FFMPEG");
@@ -158,6 +169,7 @@ public sealed class WatchdogTests(ITestOutputHelper output)
 }
 
 /// <summary>Several jobs side by side (workers): ending one must not wait for another that keeps running.</summary>
+[Collection(TimingCollection.Name)]
 public sealed class ParallelJobsTests
 {
     private static readonly string? Ffmpeg = Environment.GetEnvironmentVariable("MAGICFF_FFMPEG");

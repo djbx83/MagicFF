@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MagicFF.App.ViewModels"
+             xmlns:v="using:MagicFF.App.Views"
+             x:Class="MagicFF.App.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+
+    <!-- Settings: which ffmpeg, how the app looks, and (on its own tab) what the build contains. -->
+    <DockPanel Margin="24,20,24,16">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock Text="Settings" FontSize="26" FontWeight="Bold" />
+            <TextBlock Text="The ffmpeg build MagicFF uses, and how the app looks." Classes="hint" />
+        </StackPanel>
+
+        <TabControl>
+            <TabItem Header="General">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="12" Margin="0,8,0,0" MaxWidth="900" HorizontalAlignment="Left">
+
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="ffmpeg" FontSize="17" FontWeight="SemiBold" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Every option MagicFF shows is read from this executable. Choose another build and the screens adapt to it." />
+                                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,4,0,0">
+                                    <TextBox Text="{Binding Main.FfmpegPath}" PlaceholderText="Path of the ffmpeg executable" />
+                                    <Button Grid.Column="1" Content="Browse…" Margin="8,0,0,0" Click="OnBrowseClick" />
+                                    <Button Grid.Column="2" Content="Load" Classes="accent" Margin="8,0,0,0" Command="{Binding Main.LoadCommand}" />
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Main.IsBusy}">
+                                    <ProgressBar IsIndeterminate="True" Width="80" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <SelectableTextBlock Text="{Binding Main.VersionText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Main.Status}" Classes="hint" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Appearance" FontSize="17" FontWeight="SemiBold" />
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <TextBlock Text="Theme" VerticalAlignment="Center" />
+                                    <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" MinWidth="160" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="What this ffmpeg can do">
+                <v:ExplorerView DataContext="{Binding Main}" Margin="0,8,0,0" />
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

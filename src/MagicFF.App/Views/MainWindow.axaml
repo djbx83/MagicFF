@@ -18,9 +18,9 @@
     <DockPanel>
 
         <!-- ================= LEFT: navigation and workers ================= -->
-        <Border DockPanel.Dock="Left" Width="300" Background="{DynamicResource LayerFillColorDefaultBrush}"
+        <Border DockPanel.Dock="Left" Width="264" Background="{DynamicResource LayerFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
-            <DockPanel Margin="12,16,12,12">
+            <DockPanel Margin="10,14,10,10">
 
                 <!-- name -->
                 <StackPanel DockPanel.Dock="Top" Margin="8,0,0,16">
@@ -28,39 +28,19 @@
                     <TextBlock Text="ffmpeg, made simple" Classes="hint" />
                 </StackPanel>
 
-                <!-- ffmpeg build, at the bottom -->
-                <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,12,0,0">
-                    <Separator Classes="thin" Margin="0,0,0,6" />
-                    <Button Classes="nav" Classes.current="{Binding IsExplorerPage}" Command="{Binding ShowExplorerCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <TextBlock Text="☰" />
-                            <TextBlock Text="What this ffmpeg can do" />
-                        </StackPanel>
-                    </Button>
-                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" ToolTip.Tip="{Binding VersionText}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Ellipse Width="8" Height="8" Fill="#2EA043" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding FfmpegShort}" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="230" />
-                        </StackPanel>
-                        <Button.Flyout>
-                            <Flyout Placement="TopEdgeAlignedLeft">
-                                <StackPanel Spacing="8" Width="640">
-                                    <TextBlock Text="ffmpeg executable" Classes="label" />
-                                    <Grid ColumnDefinitions="*,Auto,Auto">
-                                        <TextBox Text="{Binding FfmpegPath}" PlaceholderText="Path of the ffmpeg executable" />
-                                        <Button Grid.Column="1" Content="Browse…" Margin="8,0,0,0" Click="OnBrowseClick" />
-                                        <Button Grid.Column="2" Content="Load" Classes="accent" Margin="8,0,0,0" Command="{Binding LoadCommand}" />
-                                    </Grid>
-                                    <TextBlock Text="{Binding VersionText}" Classes="hint" />
-                                    <TextBlock Text="{Binding Status}" Classes="hint" />
-                                </StackPanel>
-                            </Flyout>
-                        </Button.Flyout>
-                    </Button>
-                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsBusy}">
+                <!-- settings, at the bottom: the ffmpeg build lives there -->
+                <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                    <Separator Classes="thin" Margin="0,0,0,4" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsBusy}" Margin="8,0,0,4">
                         <ProgressBar IsIndeterminate="True" Width="60" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding Status}" Classes="hint" TextTrimming="CharacterEllipsis" MaxWidth="200" />
+                        <TextBlock Text="{Binding Status}" Classes="hint" TextTrimming="CharacterEllipsis" MaxWidth="180" />
                     </StackPanel>
+                    <Button Classes="nav" Classes.current="{Binding IsSettingsPage}" Command="{Binding ShowSettingsCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon Data="{StaticResource Icon.Settings}" />
+                            <TextBlock Text="Settings" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
                 <!-- dashboard, workers -->
@@ -68,7 +48,7 @@
                     <StackPanel DockPanel.Dock="Top" Spacing="4">
                         <Button Classes="nav" Classes.current="{Binding IsDashboardPage}" Command="{Binding ShowDashboardCommand}">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock Text="▦" />
+                                <PathIcon Data="{StaticResource Icon.Dashboard}" />
                                 <TextBlock Text="Dashboard" />
                             </StackPanel>
                         </Button>
@@ -81,7 +61,7 @@
                         <Button Classes="nav" Classes.current="{Binding IsWizardPage}" Command="{Binding AddWorkerCommand}"
                                 Foreground="{DynamicResource AccentFillColorDefaultBrush}">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock Text="+" />
+                                <PathIcon Data="{StaticResource Icon.Add}" />
                                 <TextBlock Text="New worker" />
                             </StackPanel>
                         </Button>
@@ -90,7 +70,7 @@
                     <ListBox ItemsSource="{Binding Workers}" SelectedItem="{Binding SelectedWorker}" Background="Transparent" Margin="0,4,0,0">
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="vm:JobViewModel">
-                                <Grid ColumnDefinitions="Auto,*" Margin="0,4">
+                                <Grid ColumnDefinitions="Auto,*" Margin="0,2">
                                     <Ellipse Width="10" Height="10" Fill="{Binding StateBrush}" VerticalAlignment="Top" Margin="0,6,10,0" />
                                     <StackPanel Grid.Column="1" Spacing="1">
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />

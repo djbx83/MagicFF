@@ -121,4 +121,16 @@ public sealed record JobSpec
 
     /// <summary>-b:a value, e.g. "192k".</summary>
     public string? AudioBitrate { get; init; }
+
+    /// <summary>A small picture of the video, rewritten every second, for the dashboard; null for none.</summary>
+    public PreviewOutput? Preview { get; init; }
 }
+
+/// <summary>
+/// A second output of the same ffmpeg: one small JPEG per second, always the same file (image2 -update 1),
+/// written atomically so a reader never sees half a picture.
+/// </summary>
+/// <param name="Path">The JPEG file.</param>
+/// <param name="Map">The video stream to show, e.g. "0:v:0" or "0:3". It must exist: an output without streams fails the job.</param>
+/// <param name="Width">Width in pixels; the height follows the picture.</param>
+public sealed record PreviewOutput(string Path, string Map, int Width = 320);

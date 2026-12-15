@@ -33,7 +33,9 @@ public partial class MainViewModel : ViewModelBase
         _settingsStore = settingsStore;
         _runner = runner;
         Dashboard = new DashboardViewModel(this);
-        Explorer = new ExplorerPageViewModel(this);
+        var theme = settingsStore.Load().Theme;
+        SettingsViewModel.Apply(theme);
+        Settings = new SettingsViewModel(this, theme);
         CurrentPage = Dashboard;
 
         // Running times and totals.
@@ -57,16 +59,20 @@ public partial class MainViewModel : ViewModelBase
 
     public DashboardViewModel Dashboard { get; }
 
-    public ExplorerPageViewModel Explorer { get; }
+    public SettingsViewModel Settings { get; }
 
-    /// <summary>What the main area shows: the dashboard, the new-worker wizard, a worker, or the build explorer.</summary>
+    /// <summary>What the main area shows: the dashboard, the new-worker wizard, a worker, or the settings.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDashboardPage), nameof(IsExplorerPage), nameof(IsWizardPage))]
+    [NotifyPropertyChangedFor(nameof(IsDashboardPage), nameof(IsSettingsPage), nameof(IsWizardPage))]
     public partial object CurrentPage { get; set; }
 
     public bool IsDashboardPage => CurrentPage is DashboardViewModel;
 
-    public bool IsExplorerPage => CurrentPage is ExplorerPageViewModel;
+    public bool IsSettingsPage => CurrentPage is SettingsViewModel;
+
+    /// <summary>Changes the stored settings, keeping the fields the change does not touch.</summary>
+    public void SaveSettings(System.Func<AppSettings, AppSettings> change) =>
+        _settingsStore.Save(change(_settingsStore.Load()));
 
     public bool IsWizardPage => CurrentPage is WizardViewModel;
 
@@ -150,10 +156,10 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ShowExplorer()
+    private void ShowSettings()
     {
         SelectedWorker = null;
-        CurrentPage = Explorer;
+        CurrentPage = Settings;
     }
 
     [RelayCommand]
@@ -395,7 +401,7 @@ public partial class MainViewModel : ViewModelBase
             }
 
             RestoreWorkers();
-            _settingsStore.Save(new AppSettings { FfmpegPath = located.Path });
+            SaveSettings(s => s with { FfmpegPath = located.Path });
             Status = $"{schema.Catalog.Components.Count} components " +
                      (schema.FromCache ? "loaded from cache" : "probed") +
                      $" in {stopwatch.ElapsedMilliseconds} ms" +

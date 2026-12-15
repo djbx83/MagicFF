@@ -111,9 +111,16 @@
                         <CheckBox IsChecked="{Binding ShowClock}" Content="Clock" />
                     </StackPanel>
                 </StackPanel>
-                <v:OptionEditorView DataContext="{Binding GeneratorVideoOptions}" Margin="0,0,0,8" />
             </StackPanel>
-            <v:OptionEditorView DataContext="{Binding GeneratorAudioOptions}" Margin="0,0,0,8" />
+            <Expander Classes="advanced">
+                <Expander.Header>
+                    <TextBlock Text="Advanced: every option of the test signal" />
+                </Expander.Header>
+                <StackPanel Spacing="6">
+                    <v:OptionEditorView DataContext="{Binding GeneratorVideoOptions}" IsVisible="{Binding $parent[UserControl].((vm:JobViewModel)DataContext).HasVideoGenerator}" />
+                    <v:OptionEditorView DataContext="{Binding GeneratorAudioOptions}" />
+                </StackPanel>
+            </Expander>
         </StackPanel>
 
         <Separator Classes="thin" />

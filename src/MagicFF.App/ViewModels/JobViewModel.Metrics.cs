@@ -89,6 +89,7 @@ public sealed partial class JobViewModel
     public void Tick()
     {
         Uptime = _runningSince is { } since && IsRunning ? FormatSpan(DateTime.UtcNow - since) : "—";
+        RefreshPreview();
     }
 
     private void OnRunStarted()
@@ -96,6 +97,7 @@ public sealed partial class JobViewModel
         _runningCommand = CommandPreview;
         HasPendingChanges = false;
         ResetMetrics();
+        PreparePreview();
     }
 
     private void OnRunEnded()
@@ -105,6 +107,7 @@ public sealed partial class JobViewModel
         MetricFps = MetricSpeed = MetricBitrate = "—";
         FpsPoints = [];
         FpsRange = string.Empty;
+        ClearPreview();
         Tick();
     }
 

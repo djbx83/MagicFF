@@ -167,6 +167,7 @@ public sealed partial class JobViewModel
         RestartDelay = RestartDelay,
         MaxRestarts = MaxRestarts,
         StallSeconds = StallSeconds,
+        ShowPreview = ShowPreview,
     };
 
     /// <summary>
@@ -229,6 +230,7 @@ public sealed partial class JobViewModel
             RestartDelay = p.RestartDelay.Length > 0 ? p.RestartDelay : RestartDelay;
             MaxRestarts = p.MaxRestarts;
             StallSeconds = p.StallSeconds.Length > 0 ? p.StallSeconds : StallSeconds;
+            ShowPreview = p.ShowPreview;
 
             // Last: changing source or destination re-suggests it.
             ReadAtNativeRate = p.ReadAtNativeRate;

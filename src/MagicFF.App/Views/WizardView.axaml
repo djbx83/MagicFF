@@ -57,13 +57,59 @@
                         </Grid>
                         <TextBlock Classes="hint" Text="{Binding Draft.PresetMessage}" Margin="0,-8,0,12"
                                    IsVisible="{Binding Draft.PresetMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        <v:SourceSection DataContext="{Binding Draft}" />
+                        <ItemsControl ItemsSource="{Binding SourceTiles}" IsVisible="{Binding !SourceChosen}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:WizardTile">
+                                    <Button Classes="tile" Margin="0,0,12,0"
+                                            Command="{Binding $parent[UserControl].((vm:WizardViewModel)DataContext).ChooseSourceCommand}"
+                                            CommandParameter="{Binding}">
+                                        <StackPanel Spacing="10">
+                                            <PathIcon Data="{Binding Icon}" HorizontalAlignment="Left" />
+                                            <TextBlock Text="{Binding Kind.Label}" FontSize="18" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Kind.Hint}" Classes="hint" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel IsVisible="{Binding SourceChosen}" Spacing="8">
+                            <Button Content="‹  Choose another kind of source" Command="{Binding ChangeSourceCommand}" Classes="link" Padding="0" />
+                            <v:SourceSection DataContext="{Binding Draft}" />
+                        </StackPanel>
                     </StackPanel>
 
                     <!-- 2 destination -->
-                    <Panel IsVisible="{Binding IsOutputStep}">
-                        <v:OutputSection DataContext="{Binding Draft}" />
-                    </Panel>
+                    <StackPanel IsVisible="{Binding IsOutputStep}">
+                        <ItemsControl ItemsSource="{Binding DestinationTiles}" IsVisible="{Binding !DestinationChosen}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:WizardTile">
+                                    <Button Classes="tile" Margin="0,0,12,0"
+                                            Command="{Binding $parent[UserControl].((vm:WizardViewModel)DataContext).ChooseDestinationCommand}"
+                                            CommandParameter="{Binding}">
+                                        <StackPanel Spacing="10">
+                                            <PathIcon Data="{Binding Icon}" HorizontalAlignment="Left" />
+                                            <TextBlock Text="{Binding Kind.Label}" FontSize="18" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Kind.Hint}" Classes="hint" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel IsVisible="{Binding DestinationChosen}" Spacing="8">
+                            <Button Content="‹  Choose another kind of destination" Command="{Binding ChangeDestinationCommand}" Classes="link" Padding="0" />
+                            <v:OutputSection DataContext="{Binding Draft}" />
+                        </StackPanel>
+                    </StackPanel>
 
                     <!-- 3 picture and sound -->
                     <StackPanel IsVisible="{Binding IsStreamsStep}" Spacing="8">

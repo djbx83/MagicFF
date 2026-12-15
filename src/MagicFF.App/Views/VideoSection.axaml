@@ -41,18 +41,27 @@
                 </StackPanel>
                 <TextBox Text="{Binding CustomFrameRate}" PlaceholderText="e.g. 12.5 or 30000/1001"
                          IsVisible="{Binding IsCustomFrameRate}" Margin="0,0,0,12" />
-                <StackPanel Classes="field">
-                    <TextBlock Classes="label" Text="Pixel format" />
-                    <ComboBox ItemsSource="{Binding PixelFormats}" SelectedItem="{Binding SelectedPixelFormat}" />
-                </StackPanel>
-                <CheckBox IsChecked="{Binding Deinterlace}" IsEnabled="{Binding CanDeinterlace}" Margin="0,2,0,12"
-                          Content="Deinterlace (TV, 1080i, 576i)" />
             </StackPanel>
         </Grid>
         <TextBlock Classes="hint" IsVisible="{Binding !CanPickPixelFormat}" Margin="0,0,0,8"
                    Text="Copy keeps the original video untouched; Off leaves it out. Choose Automatic or Re-encode to change size or frame rate." />
-        <Panel IsVisible="{Binding IsVideoEncode}">
-            <v:OptionEditorView DataContext="{Binding VideoOptions}" />
-        </Panel>
+        <Expander Classes="advanced" IsVisible="{Binding CanPickPixelFormat}">
+            <Expander.Header>
+                <TextBlock Text="Advanced: pixel format, deinterlacing, encoder options" />
+            </Expander.Header>
+            <StackPanel>
+                <Grid ColumnDefinitions="*,12,*">
+                    <StackPanel Classes="field">
+                        <TextBlock Classes="label" Text="Pixel format" />
+                        <ComboBox ItemsSource="{Binding PixelFormats}" SelectedItem="{Binding SelectedPixelFormat}" />
+                    </StackPanel>
+                    <CheckBox Grid.Column="2" IsChecked="{Binding Deinterlace}" IsEnabled="{Binding CanDeinterlace}" Margin="0,8,0,0"
+                              Content="Deinterlace (TV, 1080i, 576i)" />
+                </Grid>
+                <Panel IsVisible="{Binding IsVideoEncode}">
+                    <v:OptionEditorView DataContext="{Binding VideoOptions}" />
+                </Panel>
+            </StackPanel>
+        </Expander>
     </StackPanel>
 </UserControl>
