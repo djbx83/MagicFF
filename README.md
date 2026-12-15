@@ -120,7 +120,17 @@ $env:MAGICFF_FFMPEG = "C:\path\to\ffmpeg.exe"; dotnet test MagicFF.slnx; Remove-
 | `tests/` | xUnit tests: core logic on real ffmpeg output, UI through Avalonia headless |
 | `tools/` | Fixture capture, icon generator |
 
-Releases are built by GitHub Actions for every version tag `vX.Y.Z`.
+## Versions and releases
+
+MagicFF follows [semantic versioning](https://semver.org). The version is declared once, as `<Version>` in
+`Directory.Build.props`; the program shows it in the sidebar and in *Settings → About*.
+
+- A change to the program gets a new version: patch (`0.1.x`) for fixes, minor (`0.x.0`) for new features.
+  The commit that makes it also raises `<Version>`, and is tagged `vX.Y.Z`.
+- Pushing the tag starts the [release workflow](.github/workflows/release.yml). It checks that the tag matches
+  `<Version>`, runs the tests, builds the Windows x64 zip and publishes it as a GitHub release with its
+  attestation and notes generated from the commits.
+- Changes to the documentation alone get no version.
 
 ## License
 
