@@ -1,0 +1,49 @@
+# A release for every version tag (v1.2.3): build, test, package for Windows x64, publish on GitHub.
+# The tag must match <Version> in Directory.Build.props, so the program and its release carry the same number.
+# ffmpeg is not included: users choose their own (a "nonfree" build may not be redistributed at all).
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write # create the release and upload the zip
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Tag and project version agree
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          $declared = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($tag -ne $declared) { throw "Tag v$tag does not match <Version>$declared</Version> in Directory.Build.props" }
+          "VERSION=$tag" >> $env:GITHUB_ENV
+
+      # Tests that need a real ffmpeg (MAGICFF_FFMPEG) skip themselves here.
+      - name: Test
+        run: dotnet test MagicFF.slnx -c Release
+
+      - name: Package
+        shell: pwsh
+        run: |
+          dotnet publish src/MagicFF.App/MagicFF.App.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
+          Remove-Item publish/*.pdb # native debug symbols of the graphics libraries: ~100 MB nobody needs
+          Copy-Item LICENSE publish/
+          Compress-Archive publish/* "MagicFF-$env:VERSION-win-x64.zip"
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          name: MagicFF ${{ env.VERSION }}
+          files: MagicFF-${{ env.VERSION }}-win-x64.zip
+          fail_on_unmatched_files: true
+          generate_release_notes: true

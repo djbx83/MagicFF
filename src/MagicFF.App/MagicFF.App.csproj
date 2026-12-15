@@ -3,6 +3,9 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <!-- The program is MagicFF.exe; the code keeps its MagicFF.App namespace. -->
+    <AssemblyName>MagicFF</AssemblyName>
+    <RootNamespace>MagicFF.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- The icon of the .exe in Explorer and the taskbar; drawn by tools/make_icon.py -->
     <ApplicationIcon>Assets\magicff.ico</ApplicationIcon>
