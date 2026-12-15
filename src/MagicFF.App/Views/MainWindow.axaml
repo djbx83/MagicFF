@@ -49,7 +49,11 @@
                             <TextBlock Text="Settings" />
                         </StackPanel>
                     </Button>
-                    <TextBlock Text="{x:Static s:AppInfo.Footer}" Classes="hint" FontSize="11" Margin="12,2,0,0" />
+                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="12,2,0,0">
+                        <TextBlock Text="{x:Static s:AppInfo.Footer}" Classes="hint" FontSize="11" VerticalAlignment="Center" />
+                        <HyperlinkButton Content="{x:Static s:AppInfo.Company}" NavigateUri="{x:Static s:AppInfo.WebsiteUrl}"
+                                         FontSize="11" Padding="0" VerticalAlignment="Center" ToolTip.Tip="www.fblab.it" />
+                    </StackPanel>
                 </StackPanel>
 
                 <DockPanel Margin="10,12,10,8">

@@ -15,8 +15,10 @@ public static class AppInfo
 
     public static string Copyright { get; } = Self.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright ?? string.Empty;
 
-    /// <summary>The line at the bottom of the sidebar.</summary>
-    public static string Footer { get; } = $"MagicFF {Version}  ·  {Company}";
+    /// <summary>The start of the line at the bottom of the sidebar; the company follows as a link.</summary>
+    public static string Footer { get; } = $"MagicFF {Version}  ·";
 
     public const string SourceUrl = "https://github.com/djbx83/MagicFF";
+
+    public const string WebsiteUrl = "https://www.fblab.it";
 }

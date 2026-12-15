@@ -320,6 +320,12 @@ public class UiTests
         Assert.True(vm.IsSettingsPage);
         Shot(window, "7-settings");
 
+        // The links of the About card and of the sidebar footer (checked, not opened).
+        var links = window.GetVisualDescendants().OfType<HyperlinkButton>().Select(h => h.NavigateUri?.ToString()).ToList();
+        Assert.Contains("https://www.fblab.it/", links);
+        Assert.Contains("https://github.com/djbx83/MagicFF", links);
+        Assert.Equal(2, links.Count(l => l == "https://www.fblab.it/"));
+
         var tabs = window.GetVisualDescendants().OfType<TabControl>().Single();
         Assert.Contains("What this ffmpeg can do", tabs.Items.OfType<TabItem>().Select(t => t.Header as string));
         tabs.SelectedIndex = 1;

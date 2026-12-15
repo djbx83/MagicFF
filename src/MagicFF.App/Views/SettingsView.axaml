@@ -60,7 +60,10 @@
                                                Text="Free software under the GNU General Public License, version 3 or later." />
                                     <TextBlock Classes="hint" TextWrapping="Wrap"
                                                Text="MagicFF runs the ffmpeg executable you choose; ffmpeg is a separate program by the FFmpeg developers and is not part of MagicFF." />
-                                    <HyperlinkButton Content="Source code on GitHub" NavigateUri="{x:Static s:AppInfo.SourceUrl}" Padding="0" Margin="0,2,0,0" />
+                                    <StackPanel Orientation="Horizontal" Spacing="18" Margin="0,2,0,0">
+                                        <HyperlinkButton Content="www.fblab.it" NavigateUri="{x:Static s:AppInfo.WebsiteUrl}" Padding="0" />
+                                        <HyperlinkButton Content="Source code on GitHub" NavigateUri="{x:Static s:AppInfo.SourceUrl}" Padding="0" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
                         </Border>
