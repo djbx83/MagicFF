@@ -1,0 +1,122 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MagicFF.App.ViewModels"
+             xmlns:v="using:MagicFF.App.Views"
+             x:Class="MagicFF.App.Views.WizardView"
+             x:DataType="vm:WizardViewModel">
+
+    <!-- A new worker, one step at a time. -->
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- steps -->
+        <Border Padding="32,20,32,12">
+            <StackPanel Spacing="14" MaxWidth="900" HorizontalAlignment="Stretch">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Text="New worker" FontSize="24" FontWeight="Bold" />
+                    <TextBlock Text="{Binding Draft.Name}" Classes="hint" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Steps}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:WizardStep">
+                            <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Command="{Binding $parent[UserControl].((vm:WizardViewModel)DataContext).GoToCommand}"
+                                    CommandParameter="{Binding}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Border Classes="step" Classes.done="{Binding IsDone}" Classes.current="{Binding IsCurrent}">
+                                        <TextBlock Text="{Binding Number}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                    </Border>
+                                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <!-- the current step -->
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+            <Border Classes="card" Margin="32,4,32,16" MaxWidth="900" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Classes="title" Text="{Binding StepTitle}" Margin="0,0,0,2" />
+                    <TextBlock Classes="hint" Text="{Binding StepHint}" Margin="0,0,0,16" />
+
+                    <!-- 1 source -->
+                    <StackPanel IsVisible="{Binding IsSourceStep}">
+                        <Grid ColumnDefinitions="Auto,260" Margin="0,0,0,16" HorizontalAlignment="Left"
+                              IsVisible="{Binding Draft.HasPresets}">
+                            <TextBlock Classes="label" Text="Start from a preset" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding Draft.PresetNames}" SelectedItem="{Binding Draft.SelectedPreset}"
+                                      HorizontalAlignment="Stretch" PlaceholderText="(optional)" />
+                        </Grid>
+                        <TextBlock Classes="hint" Text="{Binding Draft.PresetMessage}" Margin="0,-8,0,12"
+                                   IsVisible="{Binding Draft.PresetMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <v:SourceSection DataContext="{Binding Draft}" />
+                    </StackPanel>
+
+                    <!-- 2 destination -->
+                    <Panel IsVisible="{Binding IsOutputStep}">
+                        <v:OutputSection DataContext="{Binding Draft}" />
+                    </Panel>
+
+                    <!-- 3 picture and sound -->
+                    <StackPanel IsVisible="{Binding IsStreamsStep}" Spacing="8">
+                        <TextBlock Classes="kicker" Text="PICTURE" />
+                        <v:VideoSection DataContext="{Binding Draft}" />
+                        <Separator Classes="thin" />
+                        <TextBlock Classes="kicker" Text="SOUND" />
+                        <v:AudioSection DataContext="{Binding Draft}" />
+                    </StackPanel>
+
+                    <!-- 4 name, watchdog, recap -->
+                    <StackPanel IsVisible="{Binding IsFinalStep}" Spacing="6">
+                        <TextBlock Classes="label" Text="Name" />
+                        <TextBox Text="{Binding Draft.Name}" FontSize="16" MaxWidth="420" HorizontalAlignment="Left" MinWidth="320" />
+                        <TextBlock Classes="kicker" Text="WATCHDOG" Margin="0,16,0,6" />
+                        <v:WatchdogSection DataContext="{Binding Draft}" />
+                        <TextBlock Classes="kicker" Text="SUMMARY" Margin="0,16,0,6" />
+                        <Border Background="{DynamicResource ControlFillColorSecondaryBrush}" CornerRadius="6" Padding="14,10">
+                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" >
+                                <TextBlock Classes="label" Text="Source" Margin="0,2,16,2" />
+                                <TextBlock Grid.Column="1" Text="{Binding Draft.SourceSummary}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Row="1" Classes="label" Text="Destination" Margin="0,2,16,2" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Draft.OutputSummary}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Row="2" Classes="label" Text="Picture" Margin="0,2,16,2" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Draft.VideoSummary}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Row="3" Classes="label" Text="Sound" Margin="0,2,16,2" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Draft.AudioSummary}" TextWrapping="Wrap" />
+                            </Grid>
+                        </Border>
+                        <Expander Header="ffmpeg command" Margin="0,8,0,0" HorizontalAlignment="Stretch">
+                            <SelectableTextBlock Text="{Binding Draft.CommandPreview}" TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace" FontSize="12" />
+                        </Expander>
+                        <CheckBox IsChecked="{Binding StartNow}" Content="Start it right away" Margin="0,10,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+
+        <!-- navigation -->
+        <Border Grid.Row="2" Padding="32,12" Background="{DynamicResource LayerFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" MaxWidth="900">
+                <Button Content="Cancel" Command="{Binding CancelCommand}" Padding="16,8" />
+                <TextBlock Grid.Column="1" Text="{Binding Blocker}" Classes="warning" VerticalAlignment="Center" Margin="16,0"
+                           IsVisible="{Binding HasBlocker}" />
+                <Button Grid.Column="2" Content="‹  Back" Command="{Binding BackCommand}" Padding="16,8" Margin="0,0,8,0" />
+                <Panel Grid.Column="3">
+                    <Button Classes="accent" Content="Next  ›" Command="{Binding NextCommand}" Padding="24,8"
+                            IsVisible="{Binding !IsFinalStep}" />
+                    <Button Classes="accent" Content="Create worker" Command="{Binding CreateCommand}" Padding="24,8"
+                            IsVisible="{Binding IsFinalStep}" />
+                </Panel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

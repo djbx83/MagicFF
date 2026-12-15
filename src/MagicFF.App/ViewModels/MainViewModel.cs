@@ -32,13 +32,43 @@ public partial class MainViewModel : ViewModelBase
         _schemaService = new SchemaService(runner, cache);
         _settingsStore = settingsStore;
         _runner = runner;
-        AddWorkerCore(new JobViewModel(runner) { Name = "Worker 1" });
-        SelectedWorker = Workers[0];
+        Dashboard = new DashboardViewModel(this);
+        Explorer = new ExplorerPageViewModel(this);
+        CurrentPage = Dashboard;
+
+        // Running times and totals.
+        _clock = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _clock.Tick += (_, _) =>
+        {
+            foreach (var worker in Workers)
+            {
+                worker.Tick();
+            }
+
+            UpdateWorkersSummary();
+        };
+        _clock.Start();
     }
 
     private readonly ProcessRunner _runner;
     private readonly WorkerStore _workerStore = new();
+    private readonly Avalonia.Threading.DispatcherTimer _clock;
     private bool _workersRestored;
+
+    public DashboardViewModel Dashboard { get; }
+
+    public ExplorerPageViewModel Explorer { get; }
+
+    /// <summary>What the main area shows: the dashboard, the new-worker wizard, a worker, or the build explorer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDashboardPage), nameof(IsExplorerPage), nameof(IsWizardPage))]
+    public partial object CurrentPage { get; set; }
+
+    public bool IsDashboardPage => CurrentPage is DashboardViewModel;
+
+    public bool IsExplorerPage => CurrentPage is ExplorerPageViewModel;
+
+    public bool IsWizardPage => CurrentPage is WizardViewModel;
 
     /// <summary>Jobs that can run side by side, each with its own ffmpeg process and settings.</summary>
     public ObservableCollection<JobViewModel> Workers { get; } = [];
@@ -47,19 +77,43 @@ public partial class MainViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(RemoveWorkerCommand), nameof(DuplicateWorkerCommand))]
     public partial JobViewModel? SelectedWorker { get; set; }
 
+    partial void OnSelectedWorkerChanged(JobViewModel? value)
+    {
+        if (value is not null)
+        {
+            CurrentPage = value;
+        }
+    }
+
     [ObservableProperty]
     public partial string WorkersSummary { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial int RunningCount { get; set; }
+
+    /// <summary>Workers failed or waiting to restart.</summary>
+    [ObservableProperty]
+    public partial int ProblemCount { get; set; }
+
+    [ObservableProperty]
+    public partial int TotalRestarts { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoWorkers))]
+    public partial int WorkerCount { get; set; }
+
+    public bool HasNoWorkers => WorkerCount == 0;
+
     private void AddWorkerCore(JobViewModel worker)
     {
-        if (_schema is not null)
+        if (_schema is not null && !worker.HasSchema)
         {
             worker.SetSchema(_schema);
         }
 
         worker.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(JobViewModel.IsRunning) or nameof(JobViewModel.State))
+            if (e.PropertyName is nameof(JobViewModel.IsRunning) or nameof(JobViewModel.State) or nameof(JobViewModel.RestartCount))
             {
                 UpdateWorkersSummary();
             }
@@ -70,8 +124,11 @@ public partial class MainViewModel : ViewModelBase
 
     private void UpdateWorkersSummary()
     {
-        var running = Workers.Count(w => w.IsRunning);
-        WorkersSummary = $"{Workers.Count} worker(s) · {running} running";
+        WorkerCount = Workers.Count;
+        RunningCount = Workers.Count(w => w.IsRunning);
+        ProblemCount = Workers.Count(w => w.State is "Failed" or "Restarting");
+        TotalRestarts = Workers.Sum(w => w.RestartCount);
+        WorkersSummary = $"{Workers.Count} worker(s) · {RunningCount} running";
     }
 
     private string NextWorkerName()
@@ -86,11 +143,46 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void ShowDashboard()
+    {
+        SelectedWorker = null;
+        CurrentPage = Dashboard;
+    }
+
+    [RelayCommand]
+    private void ShowExplorer()
+    {
+        SelectedWorker = null;
+        CurrentPage = Explorer;
+    }
+
+    [RelayCommand]
+    private void OpenWorker(JobViewModel worker) => SelectedWorker = worker;
+
+    /// <summary>Opens the wizard with a new, empty worker.</summary>
+    [RelayCommand]
     private void AddWorker()
     {
-        var worker = new JobViewModel(_runner) { Name = NextWorkerName() };
+        var draft = new JobViewModel(_runner) { Name = NextWorkerName() };
+        if (_schema is not null)
+        {
+            draft.SetSchema(_schema);
+        }
+
+        SelectedWorker = null;
+        CurrentPage = new WizardViewModel(draft, OnWizardFinished, ShowDashboard);
+    }
+
+    private void OnWizardFinished(WizardViewModel wizard)
+    {
+        var worker = wizard.Draft;
         AddWorkerCore(worker);
-        SelectedWorker = worker;
+        SaveWorkers();
+        ShowDashboard();
+        if (wizard.StartNow && worker.StartCommand.CanExecute(null))
+        {
+            _ = worker.StartCommand.ExecuteAsync(null);
+        }
     }
 
     private bool HasSelection() => SelectedWorker is not null;
@@ -108,6 +200,7 @@ public partial class MainViewModel : ViewModelBase
         copy.Apply(source.ToPreset());
         copy.AutoStart = source.AutoStart;
         SelectedWorker = copy;
+        SaveWorkers();
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
@@ -123,16 +216,11 @@ public partial class MainViewModel : ViewModelBase
             await worker.StopCommand.ExecuteAsync(null);
         }
 
-        var index = Workers.IndexOf(worker);
         worker.Detach();
         Workers.Remove(worker);
-        if (Workers.Count == 0)
-        {
-            AddWorker();
-        }
-
-        SelectedWorker = Workers[Math.Clamp(index, 0, Workers.Count - 1)];
+        ShowDashboard();
         UpdateWorkersSummary();
+        SaveWorkers();
     }
 
     /// <summary>Starts every idle worker; each one then runs on its own (the command does not wait for them).</summary>
@@ -196,7 +284,6 @@ public partial class MainViewModel : ViewModelBase
             worker.AutoStart = state.AutoStart;
         }
 
-        SelectedWorker = Workers[0];
         _ = StartAutoWorkersAsync();
     }
 

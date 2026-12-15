@@ -89,7 +89,9 @@ public sealed class JobSupervisor
 
             Report(SupervisorState.Running, Restarts == 0 ? "Running" : $"Running (restart #{Restarts})", null);
             using var watchCts = new CancellationTokenSource();
-            var watch = settings.StallTimeout is { } stall ? WatchAsync(runner, stall, () => lastAdvance, () => stalled = true, watchCts.Token) : Task.CompletedTask;
+            var watch = settings.StallTimeout is { } stall
+                ? WatchAsync(runner, stall, () => lastAdvance, () => lastAdvance = DateTime.UtcNow, () => stalled = true, watchCts.Token)
+                : Task.CompletedTask;
 
             int exitCode;
             try
@@ -160,20 +162,45 @@ public sealed class JobSupervisor
         return e;
     }
 
-    private async Task WatchAsync(JobRunner runner, TimeSpan stall, Func<DateTime> lastAdvance, Action onStall, CancellationToken token)
+    /// <summary>
+    /// Kills ffmpeg when it makes no progress for <paramref name="stall"/>. The time counts from the moment ffmpeg
+    /// is actually running (starting a process can take seconds on a busy machine), and a kill that does not take
+    /// is tried again, until ffmpeg ends.
+    /// </summary>
+    private async Task WatchAsync(
+        JobRunner runner, TimeSpan stall, Func<DateTime> lastAdvance, Action resetAdvance, Action onStall, CancellationToken token)
     {
+        var seenRunning = false;
+        var killed = false;
         try
         {
             while (!token.IsCancellationRequested)
             {
-                await Task.Delay(TimeSpan.FromSeconds(1), token).ConfigureAwait(false);
-                if (DateTime.UtcNow - lastAdvance() > stall && !_stopRequested)
+                await Task.Delay(TimeSpan.FromMilliseconds(500), token).ConfigureAwait(false);
+                if (!runner.IsRunning)
+                {
+                    continue; // not started yet, or already ending
+                }
+
+                if (!seenRunning)
+                {
+                    seenRunning = true;
+                    resetAdvance();
+                    continue;
+                }
+
+                if (_stopRequested || DateTime.UtcNow - lastAdvance() <= stall)
+                {
+                    continue;
+                }
+
+                if (!killed)
                 {
                     onStall();
                     LogLine?.Invoke($"[watchdog] no progress for {stall.TotalSeconds:0} s: killing ffmpeg");
-                    runner.Kill();
-                    return;
                 }
+
+                killed |= runner.Kill();
             }
         }
         catch (OperationCanceledException)

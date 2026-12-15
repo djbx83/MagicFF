@@ -1,0 +1,266 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using MagicFF.App.Services;
+using MagicFF.App.ViewModels;
+using MagicFF.App.Views;
+
+namespace MagicFF.App.Tests;
+
+/// <summary>The real main window, driven in memory: the wizard, the worker page, presets and the dashboard.</summary>
+public class UiTests
+{
+    private static async Task<(MainWindow Window, MainViewModel Vm)> OpenAsync()
+    {
+        // Every test starts without the workers another test saved.
+        File.Delete(Path.Combine(TestApp.DataDirectory, "workers.json"));
+        var vm = new MainViewModel { FfmpegPath = TestApp.Ffmpeg! };
+        var window = new MainWindow { DataContext = vm, Width = 1500, Height = 1000 };
+        window.Show();
+        await vm.LoadCommand.ExecuteAsync(null);
+        await SettleAsync(1000);
+        return (window, vm);
+    }
+
+    private static async Task SettleAsync(int ms)
+    {
+        var until = DateTime.UtcNow.AddMilliseconds(ms);
+        while (DateTime.UtcNow < until)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(50);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void Shot(Window window, string name)
+    {
+        if (TestApp.Shots is { } dir)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Directory.CreateDirectory(dir);
+            window.CaptureRenderedFrame()?.Save(Path.Combine(dir, name + ".png"));
+        }
+    }
+
+    /// <summary>Goes through the wizard like a user: step by step, then Create.</summary>
+    private static async Task<JobViewModel> CreateWithWizardAsync(
+        Window window, MainViewModel vm, string name, Action<JobViewModel> source, Action<JobViewModel> destination, string? shots = null)
+    {
+        vm.AddWorkerCommand.Execute(null);
+        await SettleAsync(500);
+        var wizard = Assert.IsType<WizardViewModel>(vm.CurrentPage);
+        Assert.False(wizard.NextCommand.CanExecute(null) && wizard.Draft.IsFileSource, "a file source needs an address first");
+
+        source(wizard.Draft);
+        await SettleAsync(800);
+        if (shots is not null)
+        {
+            Shot(window, shots + "-1-source");
+        }
+
+        Assert.True(wizard.NextCommand.CanExecute(null), wizard.Blocker);
+        wizard.NextCommand.Execute(null);
+        await SettleAsync(300);
+        Assert.False(wizard.NextCommand.CanExecute(null), "the destination is empty");
+        destination(wizard.Draft);
+        await SettleAsync(800);
+        if (shots is not null)
+        {
+            Shot(window, shots + "-2-destination");
+        }
+
+        Assert.True(wizard.NextCommand.CanExecute(null), wizard.Blocker);
+        wizard.NextCommand.Execute(null);
+        await SettleAsync(300);
+        if (shots is not null)
+        {
+            Shot(window, shots + "-3-streams");
+        }
+
+        wizard.NextCommand.Execute(null);
+        await SettleAsync(300);
+        wizard.Draft.Name = name;
+        wizard.StartNow = false;
+        await SettleAsync(300);
+        if (shots is not null)
+        {
+            Shot(window, shots + "-4-final");
+        }
+
+        Assert.True(wizard.CreateCommand.CanExecute(null), wizard.Blocker);
+        wizard.CreateCommand.Execute(null);
+        await SettleAsync(300);
+        Assert.IsType<DashboardViewModel>(vm.CurrentPage);
+        return vm.Workers.Single(w => w.Name == name);
+    }
+
+    private static void Bars(JobViewModel d)
+    {
+        d.SelectedSourceKind = d.SourceKinds.First(k => k.Value == "generator");
+        d.GeneratorSize = d.GeneratorSizes.First(s => s.Value == "1280x720");
+    }
+
+    [AvaloniaFact]
+    public async Task Wizard_creates_a_worker_and_the_dashboard_shows_it()
+    {
+        if (TestApp.Ffmpeg is null)
+        {
+            return;
+        }
+
+        var (window, vm) = await OpenAsync();
+        Shot(window, "0-dashboard-empty");
+        Assert.True(vm.HasNoWorkers);
+
+        var worker = await CreateWithWizardAsync(window, vm, "Bars to UDP", Bars,
+            d =>
+            {
+                d.SelectedDestinationKind = d.DestinationKinds.First(k => k.Value == "Network");
+                d.Target = "udp://127.0.0.1:47001?pkt_size=1316";
+            },
+            shots: "1-wizard");
+        Assert.Equal("mpegts", worker.SelectedFormat?.Value); // suggested from the address
+        Assert.Equal(1, vm.WorkerCount);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Dashboard_shows_live_figures_of_a_running_worker()
+    {
+        if (TestApp.Ffmpeg is null)
+        {
+            return;
+        }
+
+        var (window, vm) = await OpenAsync();
+        var worker = await CreateWithWizardAsync(window, vm, "Live bars", Bars,
+            d =>
+            {
+                d.SelectedDestinationKind = d.DestinationKinds.First(k => k.Value == "Network");
+                d.Target = "udp://127.0.0.1:47002?pkt_size=1316";
+            });
+        worker.StartCommand.Execute(null);
+        await SettleAsync(5000);
+        Shot(window, "2-dashboard-running");
+        Assert.Equal("Running", worker.State);
+        Assert.NotEqual("—", worker.MetricFps);
+        Assert.NotEmpty(worker.FpsPoints);
+        Assert.Equal(1, vm.RunningCount);
+
+        vm.OpenWorkerCommand.Execute(worker);
+        await SettleAsync(500);
+        Shot(window, "3-worker-running");
+
+        // A change while running is flagged until the restart.
+        worker.GeneratorRate = worker.GeneratorRates.First(r => r.Value == "50");
+        await SettleAsync(300);
+        Assert.True(worker.HasPendingChanges);
+        Shot(window, "4-worker-pending-change");
+
+        await vm.StopAllAsync();
+        await SettleAsync(500);
+        Assert.False(worker.IsRunning);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Choosing_presets_in_the_list_applies_them()
+    {
+        if (TestApp.Ffmpeg is null)
+        {
+            return;
+        }
+
+        var store = new PresetStore();
+        store.Save("ui-capture", new JobPreset
+        {
+            SourceKind = "capture", CaptureMode = "screen", CaptureMonitor = "0", CaptureRate = "30",
+            DestinationKind = "File", Target = @"C:\temp\screen.mkv", VideoMode = "Auto", AudioMode = "Auto",
+            RestartPolicy = "Off", Fit = "Fit",
+        });
+        store.Save("ui-bars", new JobPreset
+        {
+            SourceKind = "generator", VideoGenerator = "smptehdbars", AudioGenerator = "sine", GeneratorSize = "1280x720",
+            GeneratorRate = "50", DestinationKind = "Network", Format = "mpegts", Target = "udp://127.0.0.1:1234",
+            VideoMode = "Auto", AudioMode = "Auto", RestartPolicy = "Always", Fit = "Fit", ReadAtNativeRate = true,
+        });
+
+        var (window, vm) = await OpenAsync();
+        var worker = await CreateWithWizardAsync(window, vm, "Preset target", Bars, d => d.Target = @"C:\temp\x.mp4");
+        vm.OpenWorkerCommand.Execute(worker);
+        await SettleAsync(500);
+
+        ComboBox Combo() => window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.PlaceholderText == "Load a preset…");
+        Assert.Contains("ui-capture", Combo().Items.Cast<object>().Select(o => o.ToString()));
+
+        Combo().SelectedItem = "ui-capture";
+        await SettleAsync(1500);
+        Shot(window, "5-preset-loaded");
+        Assert.Equal("capture", worker.SelectedSourceKind.Value);
+        Assert.Equal(@"C:\temp\screen.mkv", worker.Target);
+        Assert.Null(Combo().SelectedItem); // back to "Load a preset…"
+
+        Combo().SelectedItem = "ui-bars";
+        await SettleAsync(1500);
+        Assert.Equal("generator", worker.SelectedSourceKind.Value);
+        Assert.Equal("udp://127.0.0.1:1234", worker.Target);
+        Assert.Equal("1280x720", worker.GeneratorSize.Value);
+        Assert.Equal("Always", worker.SelectedRestartPolicy.Value);
+
+        // The same preset again after a change: loaded again.
+        worker.Target = "udp://127.0.0.1:9999";
+        Combo().SelectedItem = "ui-bars";
+        await SettleAsync(1000);
+        Assert.Equal("udp://127.0.0.1:1234", worker.Target);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Switching_between_workers_does_not_change_their_settings()
+    {
+        if (TestApp.Ffmpeg is null)
+        {
+            return;
+        }
+
+        var (window, vm) = await OpenAsync();
+        var a = await CreateWithWizardAsync(window, vm, "A", Bars, d => d.Target = "A-out");
+        var b = await CreateWithWizardAsync(window, vm, "B", d => d.Input = @"C:\nothing\in.mkv", d => d.Target = @"C:\temp\out.mp4");
+        a.Apply(new JobPreset
+        {
+            SourceKind = "generator", VideoGenerator = "smptehdbars", AudioGenerator = "sine", GeneratorSize = "1280x720",
+            GeneratorRate = "50", DestinationKind = "Device", Format = "libndi_newtek", Target = "A-out",
+            VideoMode = "Auto", AudioMode = "Auto", RestartPolicy = "Always", Fit = "Fit", PixelFormat = "uyvy422",
+        });
+        b.Apply(new JobPreset
+        {
+            SourceKind = "file", Input = @"C:\nothing\in.mkv", DestinationKind = "File", Target = @"C:\temp\out.mp4",
+            VideoMode = "Encode", VideoEncoder = "libx264", VideoOptions = new() { ["preset"] = "fast" },
+            AudioMode = "Copy", RestartPolicy = "OnFailure", Fit = "Fill", Resolution = "1920x1080", FrameRate = "25",
+        });
+        await SettleAsync(2000);
+
+        var before = (A: Json(a.ToPreset()), B: Json(b.ToPreset()));
+        for (var i = 0; i < 3; i++)
+        {
+            vm.OpenWorkerCommand.Execute(a);
+            await SettleAsync(500);
+            vm.OpenWorkerCommand.Execute(b);
+            await SettleAsync(500);
+            vm.ShowDashboardCommand.Execute(null);
+            await SettleAsync(300);
+        }
+
+        Shot(window, "6-dashboard-two-workers");
+        Assert.Equal(before.A, Json(a.ToPreset()));
+        Assert.Equal(before.B, Json(b.ToPreset()));
+        window.Close();
+    }
+
+    private static string Json(JobPreset p) =>
+        System.Text.Json.JsonSerializer.Serialize(p, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+}

@@ -14,11 +14,15 @@ public sealed class WatchdogTests(ITestOutputHelper output)
 
     private static readonly string[] ShortOk = { "-hide_banner", "-f", "lavfi", "-i", "testsrc2=duration=0.5", "-f", "null", "-" };
 
+    private readonly List<string> _timeline = [];
+    private readonly List<(TimeSpan At, string Line)> _stamps = [];
+
     private async Task<(SupervisorEvent Result, List<SupervisorEvent> Events)> RunAsync(
         string[] args, WatchdogSettings settings, Func<JobSupervisor, Task>? during = null)
     {
         var supervisor = new JobSupervisor();
         var events = new List<SupervisorEvent>();
+        var clock = Stopwatch.StartNew();
         supervisor.StateChanged += e =>
         {
             lock (events)
@@ -26,7 +30,24 @@ public sealed class WatchdogTests(ITestOutputHelper output)
                 events.Add(e);
             }
 
+            lock (_stamps)
+            {
+                _stamps.Add((clock.Elapsed, e.Message));
+                _timeline.Add($"{clock.Elapsed.TotalSeconds:0.0}s {e.State}: {e.Message}");
+            }
+
             output.WriteLine($"{e.State}: {e.Message}");
+        };
+        supervisor.LogLine += line =>
+        {
+            if (line.StartsWith("[watchdog]", StringComparison.Ordinal))
+            {
+                lock (_stamps)
+                {
+                    _stamps.Add((clock.Elapsed, line));
+                    _timeline.Add($"{clock.Elapsed.TotalSeconds:0.0}s {line}");
+                }
+            }
         };
         var run = supervisor.RunAsync(Ffmpeg!, args, settings);
         if (during is not null)
@@ -107,7 +128,12 @@ public sealed class WatchdogTests(ITestOutputHelper output)
         Assert.Equal(SupervisorState.Failed, result.State);
         Assert.Contains("stopped making progress", result.Message, StringComparison.Ordinal);
         Assert.Equal(2, events.Count(e => e.State == SupervisorState.Running));
-        Assert.InRange(clock.Elapsed.TotalSeconds, 6, 20);
+        // Starting a process can take many seconds on a busy machine (the first ffmpeg of a test run often does),
+        // and the watchdog counts from the real start: measure the restarted run, from its start to its kill.
+        var timeline = string.Join(Environment.NewLine, _timeline);
+        var restarted = _stamps.First(s => s.Line.Contains("Running (restart #1)", StringComparison.Ordinal)).At;
+        var secondKill = _stamps.Last(s => s.Line.StartsWith("[watchdog]", StringComparison.Ordinal)).At;
+        Assert.True((secondKill - restarted).TotalSeconds is >= 3 and <= 15, $"took {(secondKill - restarted).TotalSeconds:0.0} s:{Environment.NewLine}{timeline}");
     }
 
     [Fact]
@@ -167,5 +193,32 @@ public sealed class ParallelJobsTests
         await runB.WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.True(aEnded < TimeSpan.FromSeconds(3), $"job A took {aEnded.TotalSeconds:0.0} s to end after its kill");
+    }
+}
+
+public sealed class ChildProcessGuardTests
+{
+    [Fact]
+    public void A_started_process_is_tied_to_this_application()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var process = Process.Start(new ProcessStartInfo("ping", ["-n", "5", "127.0.0.1"])
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        })!;
+        try
+        {
+            Assert.True(ChildProcessGuard.Adopt(process));
+        }
+        finally
+        {
+            process.Kill();
+        }
     }
 }

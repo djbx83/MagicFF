@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MagicFF.App.ViewModels"
+             xmlns:v="using:MagicFF.App.Views"
+             x:Class="MagicFF.App.Views.OutputSection"
+             x:DataType="vm:JobViewModel"
+             Classes="section">
+    <!-- The destination: file, network stream or live output. -->
+    <StackPanel>
+        <ListBox Classes="segmented" ItemsSource="{Binding DestinationKinds}" SelectedItem="{Binding SelectedDestinationKind}" />
+        <StackPanel Classes="field">
+            <TextBlock Classes="label" Text="Format" />
+            <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}" />
+        </StackPanel>
+        <StackPanel Classes="field">
+            <TextBlock Classes="label" Text="{Binding TargetLabel}" />
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBox Text="{Binding Target}" PlaceholderText="{Binding TargetPlaceholder}" />
+                <Button Grid.Column="1" Content="Save as…" Margin="8,0,0,0"
+                        IsVisible="{Binding IsFileDestination}" Click="OnBrowseTargetClick" />
+            </Grid>
+        </StackPanel>
+        <v:OptionEditorView DataContext="{Binding FormatOptions}" />
+    </StackPanel>
+</UserControl>

@@ -123,8 +123,7 @@ public sealed class WorkerStore
 
     public WorkerStore(string? path = null)
     {
-        Path = path ?? System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MagicFF", "workers.json");
+        Path = path ?? System.IO.Path.Combine(AppPaths.DataDirectory, "workers.json");
     }
 
     public string Path { get; }
@@ -157,8 +156,7 @@ public sealed class PresetStore
 
     public PresetStore(string? directory = null)
     {
-        Directory = directory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MagicFF", "presets");
+        Directory = directory ?? Path.Combine(AppPaths.DataDirectory, "presets");
     }
 
     public string Directory { get; }

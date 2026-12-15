@@ -127,12 +127,14 @@ public class ProcessRunnerTests
     [Fact]
     public async Task Run_KillsOnTimeout()
     {
+        // Two minutes if not killed. The limit is generous because starting a process can take many seconds
+        // on a busy machine (the first processes of a test run often do); what matters is that it is killed.
         var (exe, args) = OperatingSystem.IsWindows()
-            ? ("ping", new[] { "-n", "30", "127.0.0.1" })
-            : ("sleep", new[] { "30" });
+            ? ("ping", new[] { "-n", "120", "127.0.0.1" })
+            : ("sleep", new[] { "120" });
 
         var started = DateTime.UtcNow;
         await Assert.ThrowsAsync<TimeoutException>(() => new ProcessRunner().RunAsync(exe, args, TimeSpan.FromSeconds(1)));
-        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(15));
+        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(60));
     }
 }

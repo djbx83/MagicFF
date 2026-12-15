@@ -8,7 +8,7 @@
         x:Class="MagicFF.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Width="1400" Height="940" MinWidth="1000" MinHeight="640"
+        Width="1440" Height="940" MinWidth="1000" MinHeight="640"
         Title="MagicFF">
 
     <Design.DataContext>
@@ -17,108 +17,105 @@
 
     <DockPanel>
 
-        <!-- header: name, presets, ffmpeg build -->
-        <Border DockPanel.Dock="Top" Padding="20,12" Background="{DynamicResource LayerFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
-            <Grid ColumnDefinitions="Auto,*,Auto">
-                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <!-- ================= LEFT: navigation and workers ================= -->
+        <Border DockPanel.Dock="Left" Width="300" Background="{DynamicResource LayerFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="12,16,12,12">
+
+                <!-- name -->
+                <StackPanel DockPanel.Dock="Top" Margin="8,0,0,16">
                     <TextBlock Text="MagicFF" FontSize="22" FontWeight="Bold" />
-                    <TextBlock Text="ffmpeg, made simple" Classes="hint" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+                    <TextBlock Text="ffmpeg, made simple" Classes="hint" />
                 </StackPanel>
 
-                <!-- ffmpeg build -->
-                <Button Grid.Column="2" VerticalAlignment="Center" ToolTip.Tip="{Binding VersionText}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Ellipse Width="8" Height="8" Fill="#2EA043" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding FfmpegShort}" />
+                <!-- ffmpeg build, at the bottom -->
+                <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,12,0,0">
+                    <Separator Classes="thin" Margin="0,0,0,6" />
+                    <Button Classes="nav" Classes.current="{Binding IsExplorerPage}" Command="{Binding ShowExplorerCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="☰" />
+                            <TextBlock Text="What this ffmpeg can do" />
+                        </StackPanel>
+                    </Button>
+                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" ToolTip.Tip="{Binding VersionText}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Ellipse Width="8" Height="8" Fill="#2EA043" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding FfmpegShort}" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="230" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="TopEdgeAlignedLeft">
+                                <StackPanel Spacing="8" Width="640">
+                                    <TextBlock Text="ffmpeg executable" Classes="label" />
+                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                        <TextBox Text="{Binding FfmpegPath}" PlaceholderText="Path of the ffmpeg executable" />
+                                        <Button Grid.Column="1" Content="Browse…" Margin="8,0,0,0" Click="OnBrowseClick" />
+                                        <Button Grid.Column="2" Content="Load" Classes="accent" Margin="8,0,0,0" Command="{Binding LoadCommand}" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding VersionText}" Classes="hint" />
+                                    <TextBlock Text="{Binding Status}" Classes="hint" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsBusy}">
+                        <ProgressBar IsIndeterminate="True" Width="60" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Status}" Classes="hint" TextTrimming="CharacterEllipsis" MaxWidth="200" />
                     </StackPanel>
-                    <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedRight">
-                            <StackPanel Spacing="8" Width="640">
-                                <TextBlock Text="ffmpeg executable" Classes="label" />
-                                <Grid ColumnDefinitions="*,Auto,Auto">
-                                    <TextBox Text="{Binding FfmpegPath}" PlaceholderText="Path of the ffmpeg executable" />
-                                    <Button Grid.Column="1" Content="Browse…" Margin="8,0,0,0" Click="OnBrowseClick" />
-                                    <Button Grid.Column="2" Content="Load" Classes="accent" Margin="8,0,0,0" Command="{Binding LoadCommand}" />
-                                </Grid>
-                                <TextBlock Text="{Binding VersionText}" Classes="hint" />
-                                <TextBlock Text="{Binding Status}" Classes="hint" />
-                            </StackPanel>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-            </Grid>
-        </Border>
-
-        <!-- status line -->
-        <Border DockPanel.Dock="Bottom" Padding="20,4" Background="{DynamicResource LayerFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="80" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding Status}" Classes="hint" />
-            </StackPanel>
-        </Border>
-
-        <!-- workers, on the right -->
-        <Border DockPanel.Dock="Right" Width="330" Padding="14,14,14,10" Background="{DynamicResource LayerFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,10">
-                    <TextBlock Classes="kicker" Text="WORKERS" />
-                    <TextBlock Text="{Binding WorkersSummary}" Classes="hint" />
-                    <Grid ColumnDefinitions="*,6,*,6,*" Margin="0,8,0,0">
-                        <Button Content="+ New" Command="{Binding AddWorkerCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                ToolTip.Tip="A new, empty worker" />
-                        <Button Grid.Column="2" Content="Duplicate" Command="{Binding DuplicateWorkerCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                ToolTip.Tip="A copy of the selected worker" />
-                        <Button Grid.Column="4" Content="Remove" Command="{Binding RemoveWorkerCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                ToolTip.Tip="Stop and remove the selected worker" />
-                    </Grid>
                 </StackPanel>
-                <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,6,*" Margin="0,10,0,0">
-                    <Button Content="▶  Start all" Command="{Binding StartAllCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-                    <Button Grid.Column="2" Content="■  Stop all" Command="{Binding StopAllCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-                </Grid>
-                <ListBox ItemsSource="{Binding Workers}" SelectedItem="{Binding SelectedWorker}" Background="Transparent">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate DataType="vm:JobViewModel">
-                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,6">
-                                <Ellipse Width="10" Height="10" Fill="{Binding StateBrush}" VerticalAlignment="Top" Margin="0,6,10,0" />
-                                <StackPanel Grid.Column="1" Spacing="1">
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Summary}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <TextBlock Text="{Binding State}" FontSize="12" Foreground="{Binding StateBrush}" />
-                                        <TextBlock Text="{Binding RestartCount, StringFormat='· {0} restart(s)'}" FontSize="12" Classes="hint"
-                                                   IsVisible="{Binding HasRestarts}" />
+
+                <!-- dashboard, workers -->
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="4">
+                        <Button Classes="nav" Classes.current="{Binding IsDashboardPage}" Command="{Binding ShowDashboardCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <TextBlock Text="▦" />
+                                <TextBlock Text="Dashboard" />
+                            </StackPanel>
+                        </Button>
+                        <Grid ColumnDefinitions="*,Auto" Margin="8,14,0,6">
+                            <StackPanel>
+                                <TextBlock Classes="kicker" Text="WORKERS" />
+                                <TextBlock Text="{Binding WorkersSummary}" Classes="hint" />
+                            </StackPanel>
+                        </Grid>
+                        <Button Classes="nav" Classes.current="{Binding IsWizardPage}" Command="{Binding AddWorkerCommand}"
+                                Foreground="{DynamicResource AccentFillColorDefaultBrush}">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <TextBlock Text="+" />
+                                <TextBlock Text="New worker" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <ListBox ItemsSource="{Binding Workers}" SelectedItem="{Binding SelectedWorker}" Background="Transparent" Margin="0,4,0,0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="vm:JobViewModel">
+                                <Grid ColumnDefinitions="Auto,*" Margin="0,4">
+                                    <Ellipse Width="10" Height="10" Fill="{Binding StateBrush}" VerticalAlignment="Top" Margin="0,6,10,0" />
+                                    <StackPanel Grid.Column="1" Spacing="1">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Summary}" Classes="hint" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <TextBlock Text="{Binding State}" FontSize="12" Foreground="{Binding StateBrush}" />
+                                            <TextBlock Text="{Binding MetricFps, StringFormat='· {0} fps'}" FontSize="12" Classes="hint"
+                                                       IsVisible="{Binding IsRunning}" />
+                                            <TextBlock Text="{Binding RestartCount, StringFormat='· {0} restart(s)'}" FontSize="12" Classes="hint"
+                                                       IsVisible="{Binding HasRestarts}" />
+                                        </StackPanel>
                                     </StackPanel>
-                                    <TextBlock Text="{Binding ProgressText}" FontSize="11" Classes="hint" TextTrimming="CharacterEllipsis"
-                                               IsVisible="{Binding IsRunning}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center" Margin="8,0,0,0">
-                                    <Button Content="▶" Padding="10,4" Command="{Binding StartCommand}" ToolTip.Tip="Start" />
-                                    <Button Content="■" Padding="10,4" Command="{Binding StopCommand}" ToolTip.Tip="Stop" />
-                                </StackPanel>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
             </DockPanel>
         </Border>
 
-        <TabControl Padding="0" Margin="12,4,8,0">
-            <TabItem Header="Worker">
-                <ContentControl Content="{Binding SelectedWorker}">
-                    <ContentControl.ContentTemplate>
-                        <DataTemplate DataType="vm:JobViewModel">
-                            <v:JobView />
-                        </DataTemplate>
-                    </ContentControl.ContentTemplate>
-                </ContentControl>
-            </TabItem>
-            <TabItem Header="Build explorer">
-                <v:ExplorerView Margin="8" />
-            </TabItem>
-        </TabControl>
+        <!-- ================= RIGHT: the current page ================= -->
+        <ContentControl Content="{Binding CurrentPage}">
+            <ContentControl.ContentTemplate>
+                <v:PageTemplate />
+            </ContentControl.ContentTemplate>
+        </ContentControl>
     </DockPanel>
 </Window>

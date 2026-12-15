@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MagicFF.App.ViewModels"
+             xmlns:v="using:MagicFF.App.Views"
+             x:Class="MagicFF.App.Views.AudioSection"
+             x:DataType="vm:JobViewModel"
+             Classes="section">
+    <!-- What happens to the sound. -->
+    <StackPanel>
+        <ListBox Classes="segmented" ItemsSource="{Binding StreamModes}" SelectedItem="{Binding SelectedAudioMode}" />
+        <StackPanel Classes="field" IsVisible="{Binding IsAudioEncode}">
+            <TextBlock Classes="label" Text="Encoder" />
+            <ComboBox ItemsSource="{Binding AudioEncoders}" SelectedItem="{Binding SelectedAudioEncoder}"
+                      PlaceholderText="Choose an encoder, e.g. aac" />
+        </StackPanel>
+        <Grid ColumnDefinitions="*,12,*" IsVisible="{Binding IsAudioProcessed}">
+            <StackPanel>
+                <StackPanel Classes="field">
+                    <TextBlock Classes="label" Text="Sample rate" />
+                    <ComboBox ItemsSource="{Binding SampleRates}" SelectedItem="{Binding SelectedSampleRate}" />
+                </StackPanel>
+                <StackPanel Classes="field">
+                    <TextBlock Classes="label" Text="Bitrate" />
+                    <TextBox Text="{Binding AudioBitrate}" PlaceholderText="automatic · or 192k" />
+                </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Classes="field">
+                <TextBlock Classes="label" Text="Channels" />
+                <ComboBox ItemsSource="{Binding ChannelChoices}" SelectedItem="{Binding SelectedChannels}" />
+            </StackPanel>
+        </Grid>
+        <TextBlock Classes="hint" IsVisible="{Binding !IsAudioProcessed}" Margin="0,0,0,8"
+                   Text="Copy keeps the original sound untouched; Off leaves it out." />
+        <Panel IsVisible="{Binding IsAudioEncode}">
+            <v:OptionEditorView DataContext="{Binding AudioOptions}" />
+        </Panel>
+    </StackPanel>
+</UserControl>

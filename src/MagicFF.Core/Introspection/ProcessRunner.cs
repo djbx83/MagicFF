@@ -36,6 +36,7 @@ public class ProcessRunner
 
         using var process = new Process { StartInfo = startInfo };
         process.Start();
+        Jobs.ChildProcessGuard.Adopt(process);
 
         // Nothing is ever sent on stdin: close it so a tool waiting for input sees EOF.
         process.StandardInput.Close();

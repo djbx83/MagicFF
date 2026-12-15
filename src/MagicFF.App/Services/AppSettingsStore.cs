@@ -16,8 +16,7 @@ public sealed class AppSettingsStore
 
     public AppSettingsStore(string? file = null)
     {
-        _file = file ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MagicFF", "settings.json");
+        _file = file ?? Path.Combine(AppPaths.DataDirectory, "settings.json");
     }
 
     public AppSettings Load()

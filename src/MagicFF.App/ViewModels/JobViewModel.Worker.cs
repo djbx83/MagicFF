@@ -112,6 +112,7 @@ public sealed partial class JobViewModel
         RestartCount = 0;
         _runDuration = PlannedDuration();
         HasKnownDuration = _runDuration is not null;
+        OnRunStarted();
         IsRunning = true;
         try
         {
@@ -127,6 +128,23 @@ public sealed partial class JobViewModel
         {
             IsRunning = false;
             _supervisor = null;
+            OnRunEnded();
+        }
+    }
+
+    /// <summary>Stop, then start again with the current settings.</summary>
+    [RelayCommand(CanExecute = nameof(CanStop))]
+    private async Task RestartAsync()
+    {
+        await StopAsync();
+        while (IsRunning)
+        {
+            await Task.Delay(50);
+        }
+
+        if (StartCommand.CanExecute(null))
+        {
+            _ = StartCommand.ExecuteAsync(null);
         }
     }
 
@@ -146,6 +164,11 @@ public sealed partial class JobViewModel
     {
         State = e.State.ToString();
         RestartCount = e.Restarts;
+        if (e.State == SupervisorState.Running)
+        {
+            OnStateRunning();
+        }
+
         RunStatus = e.State == SupervisorState.Failed && e.ExitCode is not null && _lastErrorLine.Length > 0
             ? $"{e.Message}  Last error: {_lastErrorLine}"
             : e.Message;
@@ -169,6 +192,46 @@ public sealed partial class JobViewModel
             _ => f,
         } : null;
         Summary = $"{source}  →  {(format is null ? string.Empty : format + " ")}{target}";
+
+        SourceReady = SelectedSourceKind.Value switch
+        {
+            "file" => Input.Trim().Length > 0,
+            "capture" => !(IsWindowCapture && SelectedWindow is null),
+            _ => HasVideoGenerator || !string.IsNullOrEmpty(SelectedAudioGenerator?.Value),
+        };
+        OutputReady = Target.Trim().Length > 0;
+
+        SourceSummary = SelectedSourceKind.Value switch
+        {
+            "generator" => string.Join("  ·  ", new[]
+            {
+                HasVideoGenerator ? $"{SelectedVideoGenerator!.Value} {GeneratorSize.Value} @ {GeneratorRate.Value} fps" : "no picture",
+                SelectedAudioGenerator?.Value is { Length: > 0 } tone ? tone : "no sound",
+                Caption.Trim().Length > 0 ? $"“{Caption.Trim()}”" : null,
+            }.Where(x => x is not null)),
+            "capture" => $"{source}  ·  {CaptureRate.Value} fps  ·  {(SelectedCaptureAudio?.Value is { Length: > 0 } ? SelectedCaptureAudio.Label : "no sound")}",
+            _ => Input.Trim().Length == 0 ? "No source yet"
+                : SourceStreams.Count > 0 ? $"{source}  ·  {SourceStreams.Count(s => s.IsSelected)} of {SourceStreams.Count} tracks"
+                : source,
+        };
+        OutputSummary = $"{SelectedDestinationKind.Label}  ·  {(format ?? "format from the name")}  ·  {target}";
+        VideoSummary = StreamSummary(SelectedVideoMode, SelectedVideoEncoder,
+            CanPickPixelFormat ? [SelectedResolution.Label, SelectedFrameRate.Label + " fps", VideoBitrate.Trim()] : []);
+        AudioSummary = StreamSummary(SelectedAudioMode, SelectedAudioEncoder,
+            IsAudioProcessed ? [SelectedSampleRate.Label, SelectedChannels.Label, AudioBitrate.Trim()] : []);
+        WatchdogSummary = !IsWatchdogOn
+            ? "Off: ffmpeg runs once"
+            : $"{SelectedRestartPolicy.Label}: restart after {RestartDelay.Trim()} s"
+              + (MaxRestarts.Trim().Length > 0 ? $", at most {MaxRestarts.Trim()} times" : ", no limit")
+              + (StallSeconds.Trim() is { Length: > 0 } stall && stall != "0" ? $", hung after {stall} s" : string.Empty)
+              + (AutoStart ? "  ·  starts with MagicFF" : string.Empty);
+    }
+
+    private static string StreamSummary(ChoiceItem mode, ChoiceItem? encoder, IEnumerable<string> details)
+    {
+        var parts = new List<string> { mode.Value == nameof(StreamMode.Encode) && encoder is not null ? encoder.Value : mode.Label };
+        parts.AddRange(details.Where(d => d.Length > 0 && !d.StartsWith("Same as source", StringComparison.Ordinal)));
+        return string.Join("  ·  ", parts);
     }
 
     private static string ShortName(string text)

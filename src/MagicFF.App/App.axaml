@@ -2,10 +2,34 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MagicFF.App.App"
              xmlns:local="using:MagicFF.App"
+             xmlns:vm="using:MagicFF.App.ViewModels"
              RequestedThemeVariant="Default">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
+    <Application.Resources>
+        <!-- combo items: label only -->
+        <DataTemplate x:Key="PlainChoice" x:DataType="vm:ChoiceItem">
+            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+        <!-- combo items with a second, dimmer line -->
+        <DataTemplate x:Key="ChoiceWithHint" x:DataType="vm:ChoiceItem">
+            <StackPanel>
+                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Hint}" Classes="hint" IsVisible="{Binding HasHint}" />
+            </StackPanel>
+        </DataTemplate>
+    </Application.Resources>
+
     <Application.DataTemplates>
+        <!-- one segment of a segmented selector -->
+        <DataTemplate DataType="vm:ChoiceItem">
+            <Border Classes="segment">
+                <StackPanel>
+                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Hint}" Classes="segment-hint" IsVisible="{Binding HasHint}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
         <local:ViewLocator />
     </Application.DataTemplates>
 
@@ -100,6 +124,78 @@
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         </Style>
         <Style Selector="ListBox.segmented ListBoxItem:selected Border.segment TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </Style>
+
+        <!-- job sections (source, output, video, audio, watchdog) -->
+        <!-- ".section" and not "UserControl.section": a type selector matches only that exact type, not the sections deriving from it -->
+        <Style Selector=".section ComboBox">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="MaxDropDownHeight" Value="520" />
+            <Setter Property="ItemTemplate" Value="{StaticResource ChoiceWithHint}" />
+            <Setter Property="SelectionBoxItemTemplate" Value="{StaticResource PlainChoice}" />
+        </Style>
+        <Style Selector="StackPanel.field">
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+
+        <!-- foldable sections of the worker page -->
+        <Style Selector="Expander.fold">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style Selector="TextBlock.fold-title">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <!-- left navigation -->
+        <Style Selector="Button.nav">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.nav.current">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+        </Style>
+
+        <!-- dashboard figures -->
+        <Style Selector="TextBlock.metric">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.metric-small">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.metric-label">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="TextBlock.big">
+            <Setter Property="FontSize" Value="32" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+
+        <!-- wizard steps -->
+        <Style Selector="Border.step">
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Border.step.done">
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Opacity" Value="0.55" />
+        </Style>
+        <Style Selector="Border.step.current">
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <Style Selector="Border.step.done TextBlock, Border.step.current TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
         </Style>
 

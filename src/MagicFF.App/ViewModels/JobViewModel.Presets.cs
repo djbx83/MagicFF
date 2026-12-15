@@ -20,7 +20,10 @@ public sealed partial class JobViewModel
     public void Detach() => PresetsChanged -= OnPresetsChanged;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPresets))]
     public partial IReadOnlyList<string> PresetNames { get; set; } = [];
+
+    public bool HasPresets => PresetNames.Count > 0;
 
     /// <summary>
     /// The drop-down is an action, not a state: choosing a name loads that preset, then the drop-down goes back

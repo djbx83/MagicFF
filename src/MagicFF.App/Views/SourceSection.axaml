@@ -1,0 +1,130 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MagicFF.App.ViewModels"
+             xmlns:v="using:MagicFF.App.Views"
+             x:Class="MagicFF.App.Views.SourceSection"
+             x:DataType="vm:JobViewModel"
+             Classes="section">
+    <!-- The source: file or URL, screen or window, or a test signal. -->
+    <StackPanel>
+        <ListBox Classes="segmented" ItemsSource="{Binding SourceKinds}" SelectedItem="{Binding SelectedSourceKind}" />
+
+        <!-- file / URL -->
+        <StackPanel IsVisible="{Binding IsFileSource}">
+            <StackPanel Classes="field">
+                <TextBlock Classes="label" Text="File or address" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBox Text="{Binding Input}"
+                             PlaceholderText="C:\video.mkv  ·  https://…/live.m3u8  ·  srt://…  ·  rtmp://…" />
+                    <Button Grid.Column="1" Content="Browse…" Margin="8,0,0,0" Click="OnBrowseInputClick" />
+                </Grid>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+                <ProgressBar IsIndeterminate="True" Width="50" IsVisible="{Binding IsProbing}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding SourceInfo}" Classes="hint" />
+                <Button Content="Analyse again" Padding="8,2" FontSize="12" Command="{Binding ProbeCommand}" IsVisible="{Binding HasStreams}" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding HasStreams}" Classes="field">
+                <TextBlock Classes="label" Text="Tracks to take" />
+                <Border Background="{DynamicResource ControlFillColorSecondaryBrush}" CornerRadius="6" Padding="10,6">
+                    <ItemsControl ItemsSource="{Binding SourceStreams}" Grid.IsSharedSizeScope="True">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:StreamChoiceViewModel">
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="StreamType" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" MinWidth="0" />
+                                    <TextBlock Grid.Column="1" Text="{Binding TypeLabel}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Details}" IsVisible="{Binding HasDetails}" Classes="hint" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- screen / window capture -->
+        <StackPanel IsVisible="{Binding IsCapture}">
+            <ListBox Classes="segmented" ItemsSource="{Binding CaptureModes}" SelectedItem="{Binding SelectedCaptureMode}" />
+            <StackPanel Classes="field" IsVisible="{Binding !IsWindowCapture}">
+                <TextBlock Classes="label" Text="Screen" />
+                <ComboBox ItemsSource="{Binding Monitors}" SelectedItem="{Binding SelectedMonitor}" />
+            </StackPanel>
+            <StackPanel Classes="field" IsVisible="{Binding IsWindowCapture}">
+                <TextBlock Classes="label" Text="Window" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <ComboBox ItemsSource="{Binding Windows}" SelectedItem="{Binding SelectedWindow}"
+                              ItemTemplate="{StaticResource ChoiceWithHint}" PlaceholderText="Choose a window" />
+                    <Button Grid.Column="1" Content="Refresh" Margin="8,0,0,0" Command="{Binding RefreshWindowsCommand}" />
+                </Grid>
+            </StackPanel>
+            <Grid ColumnDefinitions="*,12,*">
+                <StackPanel Classes="field">
+                    <TextBlock Classes="label" Text="Frame rate (fps)" />
+                    <ComboBox ItemsSource="{Binding GeneratorRates}" SelectedItem="{Binding CaptureRate}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Classes="field">
+                    <TextBlock Classes="label" Text="Sound" />
+                    <ComboBox ItemsSource="{Binding CaptureAudioDevices}" SelectedItem="{Binding SelectedCaptureAudio}" />
+                </StackPanel>
+            </Grid>
+            <CheckBox IsChecked="{Binding CaptureCursor}" Content="Show the mouse pointer" Margin="0,0,0,8" />
+        </StackPanel>
+
+        <!-- test signal -->
+        <StackPanel IsVisible="{Binding IsGenerator}">
+            <Grid ColumnDefinitions="*,12,*">
+                <StackPanel Classes="field">
+                    <TextBlock Classes="label" Text="Picture" />
+                    <ComboBox ItemsSource="{Binding VideoGenerators}" SelectedItem="{Binding SelectedVideoGenerator}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Classes="field">
+                    <TextBlock Classes="label" Text="Sound" />
+                    <ComboBox ItemsSource="{Binding AudioGenerators}" SelectedItem="{Binding SelectedAudioGenerator}" />
+                </StackPanel>
+            </Grid>
+            <StackPanel IsVisible="{Binding HasVideoGenerator}">
+                <Grid ColumnDefinitions="*,12,*">
+                    <StackPanel Classes="field" IsVisible="{Binding GeneratorHasSize}">
+                        <TextBlock Classes="label" Text="Size" />
+                        <ComboBox ItemsSource="{Binding GeneratorSizes}" SelectedItem="{Binding GeneratorSize}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Classes="field" IsVisible="{Binding GeneratorHasRate}">
+                        <TextBlock Classes="label" Text="Frame rate (fps)" />
+                        <ComboBox ItemsSource="{Binding GeneratorRates}" SelectedItem="{Binding GeneratorRate}" />
+                    </StackPanel>
+                </Grid>
+                <StackPanel IsVisible="{Binding CanDrawText}">
+                    <StackPanel Classes="field">
+                        <TextBlock Classes="label" Text="Caption over the picture" />
+                        <TextBox Text="{Binding Caption}" PlaceholderText="e.g. STUDIO 1 — LINE-UP (empty = none)" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="24" Margin="0,0,0,8">
+                        <CheckBox IsChecked="{Binding ShowTimecode}" Content="Running timecode" />
+                        <CheckBox IsChecked="{Binding ShowClock}" Content="Clock" />
+                    </StackPanel>
+                </StackPanel>
+                <v:OptionEditorView DataContext="{Binding GeneratorVideoOptions}" Margin="0,0,0,8" />
+            </StackPanel>
+            <v:OptionEditorView DataContext="{Binding GeneratorAudioOptions}" Margin="0,0,0,8" />
+        </StackPanel>
+
+        <Separator Classes="thin" />
+        <Grid ColumnDefinitions="*,12,*">
+            <StackPanel>
+                <TextBlock Classes="label" Text="Stop after" />
+                <TextBox Text="{Binding Duration}" PlaceholderText="never · or 30 · 01:00:00" />
+            </StackPanel>
+            <CheckBox Grid.Column="2" IsChecked="{Binding ReadAtNativeRate}" IsVisible="{Binding CanPace}" VerticalAlignment="Bottom"
+                      Content="Play in real time (-re)"
+                      ToolTip.Tip="Needed when a file or a test signal goes to a live output: otherwise ffmpeg runs as fast as it can." />
+        </Grid>
+    </StackPanel>
+</UserControl>

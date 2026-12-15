@@ -69,6 +69,7 @@ public sealed partial class JobViewModel : ViewModelBase
         nameof(SelectedCaptureMode), nameof(SelectedMonitor), nameof(SelectedWindow), nameof(CaptureRate),
         nameof(CaptureCursor), nameof(SelectedCaptureAudio), nameof(Target), nameof(Input),
         nameof(Duration), nameof(GeneratorSize), nameof(GeneratorRate), nameof(Caption), nameof(ShowTimecode), nameof(ShowClock),
+        nameof(SelectedRestartPolicy), nameof(RestartDelay), nameof(MaxRestarts), nameof(StallSeconds), nameof(AutoStart),
     };
 
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
@@ -500,6 +501,8 @@ public sealed partial class JobViewModel : ViewModelBase
 
     private DestinationKind Kind => Enum.Parse<DestinationKind>(SelectedDestinationKind.Value);
 
+    public bool HasSchema => _schema is not null;
+
     /// <summary>Called when a (new) ffmpeg build is loaded.</summary>
     public void SetSchema(FfmpegSchema schema)
     {
@@ -875,6 +878,7 @@ public sealed partial class JobViewModel : ViewModelBase
         Problem = SettingsProblem() ?? CommandBuilder.Validate(spec) ?? string.Empty;
         UpdateSummary(spec);
         CommandPreview = CommandBuilder.ToDisplayString(_schema.FfmpegPath, CommandBuilder.Build(spec));
+        UpdatePendingChanges();
     }
 
     private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
@@ -1179,6 +1183,7 @@ public sealed partial class JobViewModel : ViewModelBase
 
     private void ShowProgress(JobProgress p)
     {
+        UpdateMetrics(p);
         var parts = new List<string>();
         if (p.OutTime is { } t)
         {

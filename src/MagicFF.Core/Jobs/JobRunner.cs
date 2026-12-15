@@ -119,6 +119,7 @@ public sealed class JobRunner
 
         using var process = new Process { StartInfo = startInfo };
         process.Start();
+        ChildProcessGuard.Adopt(process);
         ThrottlingDisabled = ProcessTuning.DisableThrottling(process);
         _process = process;
         try
@@ -147,20 +148,27 @@ public sealed class JobRunner
         }
     }
 
-    /// <summary>Ends ffmpeg at once (used when it hangs).</summary>
-    public void Kill()
+    /// <summary>Ends ffmpeg at once (used when it hangs). False when there is no ffmpeg to end, or it could not be ended.</summary>
+    public bool Kill()
     {
         try
         {
             if (_process is { HasExited: false } process)
             {
-                process.Kill(entireProcessTree: true);
+                process.Kill(); // ffmpeg starts no processes of its own
+                return true;
             }
         }
         catch (InvalidOperationException)
         {
             // Exited meanwhile.
         }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Being torn down by Windows: the caller tries again.
+        }
+
+        return false;
     }
 
     /// <summary>Asks ffmpeg to finish ("q"), so files are closed properly; kills it after a grace period.</summary>
@@ -191,9 +199,9 @@ public sealed class JobRunner
         {
             try
             {
-                process.Kill(entireProcessTree: true);
+                process.Kill();
             }
-            catch (InvalidOperationException)
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
                 // Exited meanwhile.
             }

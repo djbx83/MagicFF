@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MagicFF.App.ViewModels"
+             xmlns:v="using:MagicFF.App.Views"
+             x:Class="MagicFF.App.Views.WatchdogSection"
+             x:DataType="vm:JobViewModel"
+             Classes="section">
+    <!-- Restarting ffmpeg when it stops, crashes or hangs. -->
+    <StackPanel>
+        <ListBox Classes="segmented" ItemsSource="{Binding RestartPolicies}" SelectedItem="{Binding SelectedRestartPolicy}" MaxWidth="640" HorizontalAlignment="Left" />
+        <Grid ColumnDefinitions="180,16,180,16,220,*" IsVisible="{Binding IsWatchdogOn}">
+            <StackPanel>
+                <TextBlock Classes="label" Text="Wait before restarting (s)" />
+                <TextBox Text="{Binding RestartDelay}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Classes="label" Text="Give up after (restarts)" />
+                <TextBox Text="{Binding MaxRestarts}" PlaceholderText="never" />
+            </StackPanel>
+            <StackPanel Grid.Column="4">
+                <TextBlock Classes="label" Text="Hung if no progress for (s)" />
+                <TextBox Text="{Binding StallSeconds}" PlaceholderText="0 = don't check" />
+            </StackPanel>
+        </Grid>
+        <CheckBox IsChecked="{Binding AutoStart}" Margin="0,12,0,0"
+                  Content="Start this worker when MagicFF opens" />
+    </StackPanel>
+</UserControl>
