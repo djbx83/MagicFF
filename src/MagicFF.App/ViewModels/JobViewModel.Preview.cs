@@ -12,7 +12,7 @@ public sealed partial class JobViewModel
     private readonly string _previewId = Guid.NewGuid().ToString("N");
     private DateTime _previewStamp;
 
-    /// <summary>Ask ffmpeg for one small JPEG a second. Costs some CPU: the video is decoded even when copied.</summary>
+    /// <summary>Ask ffmpeg for small JPEGs (10 a second, see CommandBuilder.AddPreview); the app shows one a second. Costs some CPU: the video is decoded even when copied.</summary>
     [ObservableProperty]
     public partial bool ShowPreview { get; set; } = true;
 

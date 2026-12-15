@@ -105,7 +105,7 @@ public sealed record JobPreset
 
     public string StallSeconds { get; init; } = string.Empty;
 
-    /// <summary>A small picture of the output on the dashboard (one JPEG a second from the same ffmpeg).</summary>
+    /// <summary>A small picture of the output on the dashboard (small JPEGs written by the same ffmpeg, read once a second).</summary>
     public bool ShowPreview { get; init; } = true;
 }
 

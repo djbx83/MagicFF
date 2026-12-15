@@ -108,7 +108,7 @@
                                                    MaxWidth="360" VerticalAlignment="Center" />
                                     </StackPanel>
 
-                                    <!-- what goes out (one frame a second), next to the figures -->
+                                    <!-- what goes out (refreshed every second), next to the figures -->
                                     <Grid ColumnDefinitions="Auto,*">
                                         <Border Width="224" Height="126" CornerRadius="6" ClipToBounds="True" Background="#0D1117"
                                                 Margin="0,0,14,0" VerticalAlignment="Top">

@@ -134,7 +134,7 @@ public partial class MainViewModel : ViewModelBase
         RunningCount = Workers.Count(w => w.IsRunning);
         ProblemCount = Workers.Count(w => w.State is "Failed" or "Restarting");
         TotalRestarts = Workers.Sum(w => w.RestartCount);
-        WorkersSummary = $"{Workers.Count} worker(s) · {RunningCount} running";
+        WorkersSummary = Workers.Count == 0 ? "none yet" : $"{RunningCount} of {Workers.Count} running";
     }
 
     private string NextWorkerName()

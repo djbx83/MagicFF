@@ -103,7 +103,7 @@
                     </Border>
 
                     <CheckBox IsChecked="{Binding ShowPreview}"
-                              Content="Show a picture of the output (one a second; costs some CPU, applies at the next start)" />
+                              Content="Show a picture of the output (refreshed every second; costs some CPU, applies at the next start)" />
 
                     <!-- presets -->
                     <Separator Classes="thin" Margin="0,2" />
